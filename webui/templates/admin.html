@@ -415,9 +415,9 @@
                 <div class="kpi-sub" id="kpi-total">Total Issued: 0</div>
             </div>
             <div class="kpi-cell">
-                <div class="kpi-label">Cumulative Fees (USD)</div>
-                <div class="kpi-value" id="kpi-revenue">$0.00</div>
-                <div class="kpi-sub">Closed-Source Commercial</div>
+                <div class="kpi-label">Commercial Entitlements</div>
+                <div class="kpi-value" id="kpi-revenue">Pricing TBD</div>
+                <div class="kpi-sub">Currency: KSh (Kenyan Shilling)</div>
             </div>
             <div class="kpi-cell">
                 <div class="kpi-label">Revoked Licenses</div>
@@ -504,8 +504,8 @@
                             </div>
                             <div class="form-row-grid">
                                 <div>
-                                    <label for="f-price">Fee (USD)</label>
-                                    <input type="number" id="f-price" value="2500" min="0" step="100">
+                                    <label for="f-price">Agreed Fee (KSh) — Optional / TBD</label>
+                                    <input type="number" id="f-price" value="0" placeholder="0 (TBD)" min="0" step="500">
                                 </div>
                                 <div>
                                     <label for="f-hwid">Hardware ID</label>
@@ -600,7 +600,8 @@
                 document.getElementById('hdr-hwid').innerText = s.developer_hwid;
                 document.getElementById('kpi-active').innerText = s.active_clients;
                 document.getElementById('kpi-total').innerText = 'Total Issued: ' + s.total_clients;
-                document.getElementById('kpi-revenue').innerText = '$' + Number(s.total_revenue_usd).toLocaleString('en-US', {minimumFractionDigits: 2});
+                const revKsh = Number(s.total_revenue_ksh || 0);
+                document.getElementById('kpi-revenue').innerText = revKsh > 0 ? 'KSh ' + revKsh.toLocaleString('en-US', {minimumFractionDigits: 2}) : 'Pricing TBD';
                 document.getElementById('kpi-revoked').innerText = s.revoked_clients;
                 document.getElementById('kpi-version').innerText = 'v' + s.latest_version;
 
@@ -611,7 +612,7 @@
                 // Diagnostics panel
                 document.getElementById('d-pg').innerText = db.postgres_connected ? 'Connected (127.0.0.1:5432)' : 'Offline (Using SQLite Mirror)';
                 document.getElementById('d-sqlite').innerText = 'kronos_terminal.db (WAL Mode)';
-                document.getElementById('d-balance').innerText = '$' + Number(db.account_balance || 10000).toLocaleString('en-US', {minimumFractionDigits: 2});
+                document.getElementById('d-balance').innerText = 'KSh ' + Number(db.account_balance || 10000).toLocaleString('en-US', {minimumFractionDigits: 2});
                 
                 const t = db.tables || {};
                 const rowSum = Object.values(t).reduce((a, b) => a + b, 0);

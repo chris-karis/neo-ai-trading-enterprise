@@ -84,12 +84,12 @@ def admin_dashboard_page():
 
 @admin_bp.route("/api/admin/overview", methods=["GET"])
 def get_admin_overview():
-    """Returns high-level platform health, client totals, revenue, and database stats."""
+    """Returns high-level platform health, client totals, revenue in KSh, and database stats."""
     reg = _load_registry()
     clients = reg.get("clients", [])
     active_clients = [c for c in clients if not c.get("revoked")]
     revoked_clients = [c for c in clients if c.get("revoked")]
-    total_revenue = sum(float(c.get("amount_usd", 0.0)) for c in clients)
+    total_revenue_ksh = sum(float(c.get("amount_ksh", c.get("amount_usd", 0.0))) for c in clients)
 
     # Database stats
     db_stats = db_engine.get_status() if db_engine else {}
@@ -119,7 +119,9 @@ def get_admin_overview():
             "total_clients": len(clients),
             "active_clients": len(active_clients),
             "revoked_clients": len(revoked_clients),
-            "total_revenue_usd": total_revenue,
+            "currency": "KSh",
+            "total_revenue_ksh": total_revenue_ksh,
+            "pricing_status": reg.get("pricing_status", "TBD"),
             "current_version": ver_info.get("current_version", "2.0.0"),
             "latest_version": ver_info.get("latest_version", "2.0.0"),
             "developer_hwid": get_hardware_fingerprint(),
@@ -176,7 +178,9 @@ def issue_client_license():
         "expiry_date": exp_date,
         "license_key": key,
         "issued_at": datetime.now().isoformat(),
-        "amount_usd": price,
+        "currency": "KSh",
+        "amount_ksh": price,
+        "pricing_status": "Custom / TBD" if price == 0 else f"KSh {price:,.2f}",
         "contact": contact,
         "revoked": False
     }

@@ -106,12 +106,16 @@ def cmd_issue(args):
         "expiry_date": exp_date,
         "license_key": key,
         "issued_at": datetime.now().isoformat(),
-        "amount_usd": args.price,
+        "currency": "KSh",
+        "amount_ksh": args.price,
+        "pricing_note": "TBD" if args.price == 0 else f"KSh {args.price:,.2f}",
         "contact": args.contact,
         "revoked": False
     }
     reg["clients"].append(client_record)
     save_registry(reg)
+
+    price_str = "Pricing TBD / Unassigned" if args.price == 0 else f"KSh {args.price:,.2f}"
 
     print("\n" + "=" * 70)
     print(f"  ✓ NEW LICENSE ISSUED: {client_name}")
@@ -119,7 +123,7 @@ def cmd_issue(args):
     print(f"  Tier         : {args.tier}")
     print(f"  Hardware ID  : {hwid}")
     print(f"  Valid Until  : {exp_date} ({args.days} days)")
-    print(f"  Fee / Price  : ${args.price:,.2f}")
+    print(f"  Fee / Price  : {price_str}")
     print(f"  Contact      : {args.contact}")
     print("-" * 70)
     print(f"  LICENSE KEY  : {key}")
@@ -240,7 +244,7 @@ def main():
     p_issue.add_argument("--hwid", type=str, default="", help="Client Hardware ID (or blank for GLOBAL00)")
     p_issue.add_argument("--tier", type=str, default="ENTERPRISE", choices=["ENTERPRISE", "HEDGE_FUND", "DESK", "TRIAL"])
     p_issue.add_argument("--days", type=int, default=30, help="License duration in days (e.g. 30 for monthly, 365 for annual)")
-    p_issue.add_argument("--price", type=float, default=2500.0, help="Amount paid in USD")
+    p_issue.add_argument("--price", type=float, default=0.0, help="Agreed fee in KSh (default: 0.0 / TBD)")
     p_issue.add_argument("--contact", type=str, default="", help="Client email or Telegram handle")
 
     # Revoke command
