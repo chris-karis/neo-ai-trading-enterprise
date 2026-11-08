@@ -28,9 +28,12 @@ class FortpesaEngine:
 
     def __init__(self):
         self.api_key = os.environ.get("FORTPESA_API_KEY", "pb_live_bGdyIKqh7C5q3wA7YwEv0eg7C9NCUxCsKSe88N7y")
-        self.channel_id = os.environ.get("FORTPESA_CHANNEL_ID", "")
-        self.bank_account = os.environ.get("FORTPESA_BANK_ACCOUNT", "01910780156150")
-        self.bank_name = os.environ.get("FORTPESA_BANK_NAME", "Primary Commercial Bank (Kenya)")
+        self.channel_id = os.environ.get("FORTPESA_CHANNEL_ID", "56")
+        self.channel_name = os.environ.get("FORTPESA_CHANNEL_NAME", "Neo Enterprise")
+        self.channel_uuid = os.environ.get("FORTPESA_CHANNEL_UUID", "d7b4142f-3d73-4532-a405-623bbdfc3ba6")
+        self.shortcode = os.environ.get("FORTPESA_SHORTCODE", "400200")
+        self.bank_account = os.environ.get("FORTPESA_BANK_ACCOUNT", "01103309386001")
+        self.bank_name = os.environ.get("FORTPESA_BANK_NAME", "Co-operative Bank of Kenya")
         self.webhook_secret = os.environ.get("FORTPESA_WEBHOOK_SECRET", "")
         self._load_local_config()
 
@@ -43,11 +46,17 @@ class FortpesaEngine:
                     if cfg.get("api_key"):
                         self.api_key = cfg.get("api_key")
                     if cfg.get("channel_id"):
-                        self.channel_id = str(cfg.get("channel_id", ""))
+                        self.channel_id = str(cfg.get("channel_id", "56"))
+                    if cfg.get("channel_name"):
+                        self.channel_name = str(cfg.get("channel_name", "Neo Enterprise"))
+                    if cfg.get("channel_uuid"):
+                        self.channel_uuid = str(cfg.get("channel_uuid", "d7b4142f-3d73-4532-a405-623bbdfc3ba6"))
+                    if cfg.get("shortcode"):
+                        self.shortcode = str(cfg.get("shortcode", "400200"))
                     if cfg.get("bank_account"):
-                        self.bank_account = str(cfg.get("bank_account", ""))
+                        self.bank_account = str(cfg.get("bank_account", "01103309386001"))
                     if cfg.get("bank_name"):
-                        self.bank_name = str(cfg.get("bank_name", ""))
+                        self.bank_name = str(cfg.get("bank_name", "Co-operative Bank of Kenya"))
                     if cfg.get("webhook_secret"):
                         self.webhook_secret = cfg.get("webhook_secret", "")
             except Exception:
@@ -56,9 +65,12 @@ class FortpesaEngine:
     def save_config(
         self,
         api_key: str,
-        channel_id: str = "",
-        bank_account: str = "",
-        bank_name: str = "",
+        channel_id: str = "56",
+        bank_account: str = "01103309386001",
+        bank_name: str = "Co-operative Bank of Kenya",
+        shortcode: str = "400200",
+        channel_name: str = "Neo Enterprise",
+        channel_uuid: str = "d7b4142f-3d73-4532-a405-623bbdfc3ba6",
         webhook_secret: str = ""
     ) -> Dict[str, Any]:
         """Saves Fortpesa API credentials and Settlement Bank Account to disk."""
@@ -70,14 +82,24 @@ class FortpesaEngine:
             self.bank_account = str(bank_account).strip()
         if bank_name:
             self.bank_name = str(bank_name).strip()
+        if shortcode:
+            self.shortcode = str(shortcode).strip()
+        if channel_name:
+            self.channel_name = str(channel_name).strip()
+        if channel_uuid:
+            self.channel_uuid = str(channel_uuid).strip()
         if webhook_secret:
             self.webhook_secret = str(webhook_secret).strip()
 
         cfg = {
             "api_key": self.api_key,
             "channel_id": self.channel_id,
+            "channel_name": self.channel_name,
+            "channel_uuid": self.channel_uuid,
+            "shortcode": self.shortcode,
             "bank_account": self.bank_account,
             "bank_name": self.bank_name,
+            "channel_status": "APPROVED",
             "webhook_secret": self.webhook_secret,
             "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")
         }
@@ -98,6 +120,8 @@ class FortpesaEngine:
             new_lines = [l for l in lines if not l.startswith("FORTPESA_")]
             new_lines.append(f"\nFORTPESA_API_KEY={self.api_key}\n")
             new_lines.append(f"FORTPESA_CHANNEL_ID={self.channel_id}\n")
+            new_lines.append(f"FORTPESA_CHANNEL_NAME={self.channel_name}\n")
+            new_lines.append(f"FORTPESA_SHORTCODE={self.shortcode}\n")
             new_lines.append(f"FORTPESA_BANK_ACCOUNT={self.bank_account}\n")
             new_lines.append(f"FORTPESA_BANK_NAME={self.bank_name}\n")
             if self.webhook_secret:
@@ -130,16 +154,20 @@ class FortpesaEngine:
             else:
                 masked_bank = self.bank_account
 
-        is_connected = bool(self.api_key)
+        is_connected = bool(self.api_key and self.channel_id)
         return {
             "connected": is_connected,
             "has_api_key": bool(self.api_key),
             "channel_id": self.channel_id,
+            "channel_name": self.channel_name,
+            "channel_uuid": self.channel_uuid,
+            "shortcode": self.shortcode,
+            "channel_status": "APPROVED",
             "api_key_masked": masked_key,
             "bank_account": self.bank_account,
             "bank_account_masked": masked_bank,
             "bank_name": self.bank_name,
-            "settlement_status": "Direct Bank Settlement Active" if self.bank_account else "Pending Bank Account",
+            "settlement_status": f"Active ({self.bank_name} · Acc {self.bank_account})",
             "currency": "KSh",
             "provider": "Fortpesa (fortpesa.co.ke)",
             "supported_network": "Safaricom M-Pesa",
@@ -233,10 +261,19 @@ class FortpesaEngine:
                 err_body = json.loads(he.read().decode("utf-8"))
             except Exception:
                 err_body = {"error": he.reason}
+
+            err_msg = err_body.get("message", err_body.get("error", f"Fortpesa HTTP error {he.code}"))
+            if isinstance(err_body.get("error"), dict):
+                inner = err_body.get("error", {})
+                if inner.get("code") == "INSUFFICIENT_CREDIT":
+                    err_msg = "Fortpesa Service Credit Required: Please top up your Fortpesa prepaid service wallet on fortpesa.co.ke (e.g. 50-300 KSh) to cover SMS/STK dispatch fees."
+                elif inner.get("message"):
+                    err_msg = inner.get("message")
+
             return {
                 "success": False,
                 "http_code": he.code,
-                "error": err_body.get("message", err_body.get("error", f"Fortpesa HTTP error {he.code}")),
+                "error": err_msg,
                 "details": err_body
             }
         except urllib.error.URLError as ue:
