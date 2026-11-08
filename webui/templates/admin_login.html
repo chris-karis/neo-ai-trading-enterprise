@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neo AI Trading Terminal — Developer Admin Authentication</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0b0e;
+            --bg-surface: #111318;
+            --bg-surface-elevated: #161922;
+            --border-subtle: #1e222d;
+            --border-strong: #2a2e39;
+            --text-primary: #f0f3f6;
+            --text-secondary: #848e9c;
+            --text-muted: #5d6575;
+            --accent-primary: #2962ff;
+            --accent-primary-hover: #1e53e5;
+            --signal-down: #f6465d;
+            --signal-up: #0ecb81;
+            --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: var(--font-ui);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            font-size: 13px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 460px;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 4px;
+            padding: 32px 36px;
+        }
+
+        .login-header {
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 18px;
+            margin-bottom: 24px;
+        }
+
+        .restricted-badge {
+            display: inline-block;
+            font-family: var(--font-mono);
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--signal-down);
+            background: rgba(246, 70, 93, 0.08);
+            border: 1px solid rgba(246, 70, 93, 0.3);
+            padding: 2px 8px;
+            border-radius: 2px;
+            margin-bottom: 12px;
+        }
+
+        .header-logo {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: -0.01em;
+        }
+
+        .header-sub {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 6px;
+        }
+
+        .notice-banner {
+            background-color: rgba(246, 70, 93, 0.04);
+            border: 1px solid rgba(246, 70, 93, 0.2);
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 22px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: #d1d4dc;
+            line-height: 1.5;
+        }
+
+        .notice-banner strong {
+            color: var(--signal-down);
+        }
+
+        .form-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 18px;
+        }
+
+        label {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-secondary);
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-strong);
+            color: #fff;
+            padding: 10px 12px;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.12s;
+            width: 100%;
+        }
+
+        input:focus {
+            border-color: var(--accent-primary);
+        }
+
+        .btn-submit {
+            width: 100%;
+            background-color: var(--accent-primary);
+            color: #fff;
+            border: 1px solid var(--accent-primary);
+            padding: 11px;
+            border-radius: 4px;
+            font-family: var(--font-ui);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            transition: background-color 0.12s;
+            margin-top: 6px;
+        }
+
+        .btn-submit:hover {
+            background-color: var(--accent-primary-hover);
+        }
+
+        .btn-submit:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .alert-box {
+            padding: 10px 12px;
+            border-radius: 4px;
+            font-size: 11px;
+            margin-bottom: 16px;
+            display: none;
+            line-height: 1.4;
+        }
+
+        .alert-error {
+            background-color: rgba(246, 70, 93, 0.1);
+            border: 1px solid rgba(246, 70, 93, 0.4);
+            color: var(--signal-down);
+        }
+
+        .credentials-hint {
+            margin-top: 22px;
+            padding: 12px;
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-subtle);
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .credentials-hint strong {
+            color: var(--text-secondary);
+        }
+
+        .login-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 22px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-subtle);
+            font-size: 11px;
+            font-family: var(--font-mono);
+        }
+
+        .login-footer a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: color 0.12s;
+        }
+
+        .login-footer a:hover {
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <header class="login-header">
+            <div class="restricted-badge">RESTRICTED PORTAL &middot; AUTHORIZED DEVELOPER ONLY</div>
+            <div class="header-logo">Neo AI Trading Terminal</div>
+            <h1 class="header-title">Developer Master Console</h1>
+            <div class="header-sub">Client CRM &middot; Cryptographic Licensing &middot; OTA Broadcaster</div>
+        </header>
+
+        <div class="notice-banner">
+            <strong>SECURITY NOTICE:</strong> This administration portal controls global client cryptographic licensing, remote kill switches, and OTA software distributions. Access attempts from unauthorized clients are logged and blocked.
+        </div>
+
+        <div id="alertBox" class="alert-box"></div>
+
+        <form id="adminLoginForm" onsubmit="handleAdminLogin(event)">
+            <div class="form-row">
+                <label for="adminUsername">Developer Identifier</label>
+                <input type="text" id="adminUsername" name="username" placeholder="chris" required autocomplete="username" autofocus>
+            </div>
+
+            <div class="form-row">
+                <label for="adminPassword">Master Developer Key</label>
+                <input type="password" id="adminPassword" name="password" placeholder="••••••••••••" required autocomplete="current-password">
+            </div>
+
+            <button type="submit" class="btn-submit" id="submitBtn">Authenticate &amp; Open Console</button>
+        </form>
+
+        <div class="credentials-hint">
+            <strong>DEVELOPER WORKSTATION:</strong><br>
+            Default credentials: <span style="color: var(--text-primary);">chris</span> / <span style="color: var(--text-primary);">neo2026</span><br>
+            Configured in <span style="color: var(--text-primary);">.env</span> via <span style="color: var(--text-primary);">NEO_ADMIN_USER</span> and <span style="color: var(--text-primary);">NEO_ADMIN_PASS</span>.
+        </div>
+
+        <footer class="login-footer">
+            <a href="/">&larr; Return to Trading Terminal</a>
+            <a href="/showcase" target="_blank">Showcase Platform &rarr;</a>
+        </footer>
+    </div>
+
+    <script>
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('adminUsername').value.trim();
+            const p = document.getElementById('adminPassword').value;
+            const btn = document.getElementById('submitBtn');
+            const alertBox = document.getElementById('alertBox');
+
+            btn.disabled = true;
+            btn.innerText = 'Verifying Credentials...';
+            alertBox.style.display = 'none';
+
+            const params = new URLSearchParams(window.location.search);
+            const nextUrl = params.get('next') || '/admin';
+
+            try {
+                const res = await fetch('/api/admin/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: u, password: p })
+                });
+                const data = await res.json();
+
+                if (res.ok && data.success) {
+                    btn.innerText = 'Authorized. Loading...';
+                    window.location.href = nextUrl;
+                } else {
+                    alertBox.className = 'alert-box alert-error';
+                    alertBox.innerText = data.error || 'Access denied. Invalid developer credentials.';
+                    alertBox.style.display = 'block';
+                    btn.disabled = false;
+                    btn.innerText = 'Authenticate & Open Console';
+                }
+            } catch (err) {
+                alertBox.className = 'alert-box alert-error';
+                alertBox.innerText = 'Authentication error: ' + err.message;
+                alertBox.style.display = 'block';
+                btn.disabled = false;
+                btn.innerText = 'Authenticate & Open Console';
+            }
+        }
+    </script>
+</body>
+</html>

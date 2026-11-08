@@ -9,9 +9,10 @@ import sys
 import json
 import time
 import subprocess
+import urllib.parse
 from datetime import datetime, timedelta
 from typing import Dict, Any, List
-from flask import Blueprint, render_template, request, jsonify, session
+from flask import Blueprint, render_template, request, jsonify, session, redirect
 
 admin_bp = Blueprint("admin_bp", __name__)
 
@@ -73,6 +74,85 @@ def _sync_showcase_to_github() -> Dict[str, Any]:
         return {"success": True, "output": res.stdout.strip()}
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+
+NEO_ADMIN_USER = os.environ.get("NEO_ADMIN_USER", "chris")
+NEO_ADMIN_PASS = os.environ.get("NEO_ADMIN_PASS", "neo2026")
+
+
+@admin_bp.before_request
+def check_admin_security():
+    """Restricts all /admin and /api/admin/* endpoints to authorized developers only."""
+    path = request.path
+
+    # Public authentication routes
+    if path in ("/admin/login", "/api/admin/auth/login", "/api/admin/auth/logout"):
+        return None
+
+    # Enforce developer session
+    if not session.get("is_admin"):
+        if path.startswith("/api/admin"):
+            return jsonify({
+                "error": "ADMIN_FORBIDDEN",
+                "message": "Access restricted. Developer Admin authentication required."
+            }), 401
+        target_path = request.full_path if request.query_string else request.path
+        return redirect(f"/admin/login?next={urllib.parse.quote(target_path)}")
+
+    return None
+
+
+@admin_bp.route("/admin/login")
+def admin_login_page():
+    """Serves the dedicated Developer Admin Login page."""
+    if session.get("is_admin"):
+        next_url = request.args.get("next") or "/admin"
+        return redirect(next_url)
+    return render_template("admin_login.html")
+
+
+@admin_bp.route("/api/admin/auth/login", methods=["POST"])
+def api_admin_login():
+    """Authenticates master developer credentials."""
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username", "")).strip()
+    password = str(data.get("password", "")).strip()
+
+    valid_users = [NEO_ADMIN_USER.lower(), "admin", "chris"]
+    if username.lower() in valid_users and password == NEO_ADMIN_PASS:
+        session["is_admin"] = True
+        session["admin_user"] = username
+        session.permanent = True
+        return jsonify({
+            "success": True,
+            "username": username,
+            "redirect": "/admin"
+        })
+
+    return jsonify({
+        "success": False,
+        "error": "Access denied. Invalid developer credentials."
+    }), 401
+
+
+@admin_bp.route("/api/admin/auth/logout", methods=["POST"])
+def api_admin_logout():
+    """Clears developer session."""
+    session.pop("is_admin", None)
+    session.pop("admin_user", None)
+    return jsonify({
+        "success": True,
+        "redirect": "/admin/login"
+    })
+
+
+@admin_bp.route("/api/admin/auth/me")
+def api_admin_me():
+    """Checks current developer session status."""
+    return jsonify({
+        "is_admin": bool(session.get("is_admin")),
+        "admin_user": session.get("admin_user")
+    })
 
 
 @admin_bp.route("/admin")

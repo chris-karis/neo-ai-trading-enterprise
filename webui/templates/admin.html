@@ -841,9 +841,9 @@
         // Sign Out
         async function handleLogout() {
             try {
-                await fetch('/api/auth/logout', { method: 'POST' });
+                await fetch('/api/admin/auth/logout', { method: 'POST' });
             } catch (e) {}
-            window.location.href = '/login';
+            window.location.href = '/admin/login';
         }
 
         // Initial fetch

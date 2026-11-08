@@ -556,38 +556,25 @@ AUTH_DISABLED = os.environ.get("NEO_AUTH_DISABLED", "False").lower() in ("true",
 
 
 @app.before_request
-def check_security_and_license():
-    """Enforces session authentication and hardware-bound license gate."""
+def check_license_gate():
+    """Enforces hardware-bound developer lock on unlicensed workstations."""
     path = request.path
-    # Public assets and authentication endpoints
+    # Public assets, documentation, and showcase
     if (
         path.startswith('/static') or
         path.startswith('/showcase') or
         path.startswith('/docs') or
+        path.startswith('/api/license') or
+        path.startswith('/admin') or
+        path.startswith('/api/admin') or
         path.startswith('/api/auth') or
         path == '/login' or
         path == '/favicon.ico'
     ):
         return None
 
-    # 1. Session Authentication Check
-    if not AUTH_DISABLED and not session.get("authenticated"):
-        if path.startswith('/api/'):
-            return jsonify({
-                "error": "UNAUTHORIZED",
-                "message": "Authentication required. Please log in at /login."
-            }), 401
-        target_path = request.full_path if request.query_string else request.path
-        return redirect(f"/login?next={urllib.parse.quote(target_path)}")
-
-    # 2. Hardware License Gate Check
+    # Hardware License Gate Check for Trading Terminal
     if license_manager and not license_manager.is_unlocked():
-        if (
-            path.startswith('/api/license') or
-            path.startswith('/admin') or
-            path.startswith('/api/admin')
-        ):
-            return None
         if path == '/':
             status = license_manager.get_status()
             return render_template('activation.html', hardware_id=status.get('hardware_id'))
@@ -602,40 +589,43 @@ def check_security_and_license():
 
 
 @app.route('/login')
-def login_page():
-    if session.get("authenticated"):
-        next_url = request.args.get("next") or "/"
-        return redirect(next_url)
-    return render_template("login.html")
+def legacy_login_redirect():
+    """Redirects to the Developer Admin login gate."""
+    target = request.args.get("next") or "/admin"
+    return redirect(f"/admin/login?next={urllib.parse.quote(target)}")
 
 
 @app.route('/api/auth/login', methods=['POST'])
-def api_login():
+def legacy_api_login():
+    """Authenticates developer credentials (compatibility alias for /api/admin/auth/login)."""
     data = request.get_json(silent=True) or {}
-    username = data.get("username", "").strip()
-    password = data.get("password", "").strip()
+    username = str(data.get("username", "")).strip()
+    password = str(data.get("password", "")).strip()
 
-    if (username.lower() in [NEO_ADMIN_USER.lower(), "admin", "chris"]) and (password == NEO_ADMIN_PASS):
+    valid_users = [NEO_ADMIN_USER.lower(), "admin", "chris"]
+    if username.lower() in valid_users and password == NEO_ADMIN_PASS:
+        session["is_admin"] = True
+        session["admin_user"] = username
         session["authenticated"] = True
-        session["username"] = username
-        session["role"] = "DEVELOPER"
         session.permanent = True
         return jsonify({"success": True, "username": username, "role": "DEVELOPER"})
-    return jsonify({"success": False, "error": "Invalid operator credentials."}), 401
+    return jsonify({"success": False, "error": "Invalid developer credentials."}), 401
 
 
 @app.route('/api/auth/logout', methods=['POST'])
-def api_logout():
-    session.clear()
-    return jsonify({"success": True, "redirect": "/login"})
+def legacy_api_logout():
+    """Clears developer session."""
+    session.pop("is_admin", None)
+    session.pop("admin_user", None)
+    session.pop("authenticated", None)
+    return jsonify({"success": True, "redirect": "/admin/login"})
 
 
 @app.route('/api/auth/me')
-def api_me():
+def legacy_api_me():
     return jsonify({
-        "authenticated": bool(session.get("authenticated")),
-        "username": session.get("username"),
-        "role": session.get("role")
+        "is_admin": bool(session.get("is_admin")),
+        "admin_user": session.get("admin_user")
     })
 
 
