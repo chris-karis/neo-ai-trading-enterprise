@@ -84,6 +84,7 @@ webui/trading_state.json
 showcase/.vercel/
 Kronos/
 webui/neo_license.key
+webui/prediction_results/
 backups/
 showcase/.git/
 
