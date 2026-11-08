@@ -74,3 +74,12 @@ venv.bak/
 temp/
 tmp/
 .python-version
+
+# Local Database & Broker Credentials
+webui/postgres_config.json
+webui/broker_alerts_config.json
+webui/kronos_terminal.db*
+webui/trading_state.json
+.vercel/
+showcase/.vercel/
+Kronos/

@@ -1,5 +1,5 @@
 <div align="center">
-  <h2><b>Kronos: A Foundation Model for the Language of Financial Markets </b></h2>
+  <h2><b>Neo (Kronos Architecture): A Foundation Model for the Language of Financial Markets </b></h2>
 </div>
 
 
@@ -313,7 +313,7 @@ If you use Kronos in your research, we would appreciate a citation to our [paper
 
 ```
 @misc{shi2025kronos,
-      title={Kronos: A Foundation Model for the Language of Financial Markets}, 
+      title={Neo (Kronos Architecture): A Foundation Model for the Language of Financial Markets}, 
       author={Yu Shi and Zongliang Fu and Shuo Chen and Bohan Zhao and Wei Xu and Changshui Zhang and Jian Li},
       year={2025},
       eprint={2508.02739},

@@ -12,22 +12,31 @@ def setup_ddp():
 
     This function relies on environment variables set by `torchrun` or a similar
     launcher. It initializes the process group and sets the CUDA device for the
-    current process.
+    current process (or Gloo backend on Windows / CPU).
 
     Returns:
         tuple: A tuple containing (rank, world_size, local_rank).
     """
+    if "RANK" not in os.environ or "WORLD_SIZE" not in os.environ:
+        print("[DDP Setup] Running in single-process local mode (rank=0, world_size=1).")
+        return 0, 1, 0
+
     if not dist.is_available():
         raise RuntimeError("torch.distributed is not available.")
 
-    dist.init_process_group(backend="nccl")
+    backend = "nccl" if (torch.cuda.is_available() and os.name != "nt") else "gloo"
+    dist.init_process_group(backend=backend)
     rank = int(os.environ["RANK"])
     world_size = int(os.environ["WORLD_SIZE"])
-    local_rank = int(os.environ["LOCAL_RANK"])
-    torch.cuda.set_device(local_rank)
+    local_rank = int(os.environ.get("LOCAL_RANK", 0))
+    if torch.cuda.is_available():
+        torch.cuda.set_device(local_rank)
+        device_str = f"GPU {torch.cuda.current_device()}"
+    else:
+        device_str = "CPU"
     print(
-        f"[DDP Setup] Global Rank: {rank}/{world_size}, "
-        f"Local Rank (GPU): {local_rank} on device {torch.cuda.current_device()}"
+        f"[DDP Setup] Backend: {backend}, Global Rank: {rank}/{world_size}, "
+        f"Local Rank: {local_rank} on {device_str}"
     )
     return rank, world_size, local_rank
 

@@ -9,7 +9,7 @@ import warnings
 warnings.filterwarnings('ignore')
 
 # 添加项目路径以便导入自定义模块
-sys.path.append("../")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from model import Kronos, KronosTokenizer, KronosPredictor
 
 # 设置中文字体
@@ -404,7 +404,7 @@ def main(stock_code="002354", stock_name="天娱数科", data_dir="./data", pred
 
         # 2. 实例化预测器
         print("步骤2: 初始化预测器...")
-        predictor = KronosPredictor(model, tokenizer, device="cuda:0", max_context=512)
+        predictor = KronosPredictor(model, tokenizer, device=None, max_context=512)
         print("✅ 预测器初始化完成")
 
         # 3. 准备数据
@@ -424,8 +424,8 @@ def main(stock_code="002354", stock_name="天娱数科", data_dir="./data", pred
         # 5. 准备输入数据
         print("步骤5: 准备输入数据...")
         # 使用最新的数据作为输入
-        x_df = df.loc[-lookback:, ['open', 'high', 'low', 'close', 'volume', 'amount']].reset_index(drop=True)
-        x_timestamp = df.loc[-lookback:, 'timestamps'].reset_index(drop=True)
+        x_df = df.iloc[-lookback:][['open', 'high', 'low', 'close', 'volume', 'amount']].reset_index(drop=True)
+        x_timestamp = df.iloc[-lookback:]['timestamps'].reset_index(drop=True)
 
         # 生成未来日期（考虑节假日）
         last_historical_date = df['timestamps'].iloc[-1]
@@ -462,7 +462,7 @@ def main(stock_code="002354", stock_name="天娱数科", data_dir="./data", pred
         # 8. 可视化结果
         print("步骤8: 生成可视化图表...")
         # 使用最后一部分历史数据和预测数据
-        kline_df = df.loc[-lookback:].reset_index(drop=True)
+        kline_df = df.iloc[-lookback:].reset_index(drop=True)
         close_df, volume_df = plot_prediction_with_details(kline_df, pred_df, future_dates, stock_code, stock_name,
                                                            pred_len, output_dir)
 
@@ -517,12 +517,13 @@ if __name__ == "__main__":
     """
 
     # ==================== 在这里修改股票配置 ====================
+    _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
     STOCK_CONFIG = {
         "stock_code": "300418",  # 股票代码
         "stock_name": "昆仑万维",  # 股票名称
-        "data_dir": "./data",  # 数据文件目录
+        "data_dir": os.path.join(_BASE_DIR, "data"),  # 数据文件目录
         "pred_days": 100,  # 预测100个自然日
-        "output_dir": r"D:\lianghuajiaoyi\Kronos\examples\yuce"  # 输出文件目录
+        "output_dir": os.path.join(_BASE_DIR, "yuce")  # 输出文件目录
     }
 
     # 其他股票配置示例：

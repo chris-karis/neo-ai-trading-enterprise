@@ -88,6 +88,7 @@ After successful startup, visit http://localhost:7070
 
 ## ⚠️ Notes
 
+- Data files are listed from `data/` and `finetune_csv/data/` in the project root; set the `KRONOS_DATA_DIR` environment variable to add another folder
 - `amount` column is not used for prediction, only for display
 - Time window is fixed at 400+120=520 data points
 - Ensure data file contains sufficient historical data

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kronos Web UI startup script
+Neo AI Trading Terminal startup script
 """
 
 import os
@@ -8,6 +8,11 @@ import sys
 import subprocess
 import webbrowser
 import time
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 def check_dependencies():
     """Check if dependencies are installed"""
@@ -37,7 +42,7 @@ def install_dependencies():
 
 def main():
     """Main function"""
-    print("🚀 Starting Kronos Web UI...")
+    print("🚀 Starting Neo AI Trading Terminal...")
     print("=" * 50)
     
     # Check dependencies
@@ -57,7 +62,7 @@ def main():
         print("✅ Kronos model library available")
         model_available = True
     except ImportError:
-        print("⚠️  Kronos model library not available, will use simulated prediction")
+        print("⚠️  Kronos model library not available, prediction will be disabled until it is installed")
         model_available = False
     
     # Start Flask application
@@ -65,7 +70,6 @@ def main():
     
     # Set environment variables
     os.environ['FLASK_APP'] = 'app.py'
-    os.environ['FLASK_ENV'] = 'development'
     
     # Start server
     try:
@@ -75,11 +79,13 @@ def main():
         print("💡 Tip: Press Ctrl+C to stop server")
         
         # Auto-open browser
-        time.sleep(2)
-        webbrowser.open('http://localhost:7070')
+        try:
+            webbrowser.open('http://localhost:7070')
+        except Exception:
+            pass
         
         # Start Flask application
-        app.run(debug=True, host='0.0.0.0', port=7070)
+        app.run(debug=False, use_reloader=False, threaded=True, host='0.0.0.0', port=7070)
         
     except Exception as e:
         print(f"❌ Startup failed: {e}")

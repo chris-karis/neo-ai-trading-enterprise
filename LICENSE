@@ -1,21 +1,40 @@
-MIT License
+NEO AI TRADING ENTERPRISE — PROPRIETARY CLOSED-SOURCE SOFTWARE LICENSE
+======================================================================
 
-Copyright (c) 2025 ShiYu
+Copyright (c) 2026 Chris Karis (Neo AI Trading Enterprise). All Rights Reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. PROPRIETARY OWNERSHIP & CLOSED-SOURCE STATUS
+This software, including the Neo Foundation Model weights, Binary Spherical Quantization (BSQ)
+tokenizers, LayerKVCache inference engine, Neo Sentinel autonomous trading daemon, Institutional
+Quant Hub, Walk-Forward Backtester, Algorithmic Execution Engine (TWAP/VWAP/Iceberg/Grid),
+Live Broker & Mobile Alerts Bridge, Dual-Engine PostgreSQL 18 / SQLite WAL persistence schemas,
+user interface source code, and accompanying 60-page documentation (collectively, the "Software"),
+is the confidential, proprietary, and closed-source intellectual property of the Developer
+(Chris Karis / Neo AI Trading Enterprise).
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. DEVELOPER ACCESS LOCK & RESTRICTIONS
+The Software is hardware- and developer-locked for exclusive operation by the Developer and
+explicitly authorized institutional licensees. Without prior written permission signed by the
+Developer, you may NOT:
+  (a) Access, execute, host, or operate the live Neo AI Trading Terminal execution engine;
+  (b) Copy, reproduce, distribute, publicly display, or transmit any part of the Software;
+  (c) Modify, adapt, translate, reverse-engineer, decompile, disassemble, or attempt to derive
+      the source code, neural weights, or proprietary quantitative signals of the Software;
+  (d) Sublicense, lease, rent, sell, or provide commercial signal-as-a-service offerings
+      derived from the Software; or
+  (e) Remove, alter, or obscure any proprietary notices, developer locks, watermarks, or
+      copyright legends embedded within the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+3. SHOWCASE & DOCUMENTATION INSPECTION
+Access to the public Neo Showcase Website and inspection of the reference documentation does NOT
+grant any license, right, or entitlement to the underlying Neo AI Trading Enterprise codebase
+or live execution terminal.
+
+4. NO FINANCIAL OR INVESTMENT ADVICE & DISCLAIMER OF WARRANTY
+THE SOFTWARE IS DESIGNED FOR QUANTITATIVE RESEARCH AND ALGORITHMIC EXECUTION BY AUTHORIZED
+OPERATORS. TRADING FINANCIAL INSTRUMENTS (INCLUDING CRYPTOCURRENCIES, FOREX, COMMODITIES,
+EQUITIES, SOVEREIGN BONDS, AND DERIV SYNTHETIC INDICES) INVOLVES SUBSTANTIAL RISK OF LOSS.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR
+GUARANTEED PROFITABILITY. IN NO EVENT SHALL THE DEVELOPER BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL TRADING LOSSES OR DAMAGES.

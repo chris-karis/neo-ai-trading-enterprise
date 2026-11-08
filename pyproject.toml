@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neo-ai-trading-enterprise"
+version = "2.0.0"
+description = "Neo AI Trading Enterprise: Proprietary Foundation Model & Autonomous Quantitative Trading Terminal"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Proprietary - Closed Source (All Rights Reserved)"}
+dependencies = [
+    "numpy>=1.26.0",
+    "pandas>=2.2.2",
+    "torch>=2.1.0",
+    "einops>=0.8.0",
+    "huggingface_hub>=0.25.0",
+    "matplotlib>=3.8.0",
+    "tqdm>=4.66.0",
+    "safetensors>=0.4.3",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+webui = [
+    "flask>=2.3.3",
+    "flask-cors>=4.0.0",
+    "plotly>=5.17.0",
+]
+dev = [
+    "pytest>=7.4.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["model*", "webui*", "finetune*", "finetune_csv*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

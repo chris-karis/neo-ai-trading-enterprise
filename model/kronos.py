@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
@@ -6,7 +8,9 @@ import sys
 
 from tqdm import trange
 
-sys.path.append("../")
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 from model.module import *
 
 
@@ -275,7 +279,7 @@ class Kronos(nn.Module, PyTorchModelHubMixin):
         s2_logits = self.head.cond_forward(x2)
         return s1_logits, s2_logits
 
-    def decode_s1(self, s1_ids, s2_ids, stamp=None, padding_mask=None):
+    def decode_s1(self, s1_ids, s2_ids, stamp=None, padding_mask=None, kv_caches=None):
         """
         Decodes only the s1 tokens.
 
@@ -287,6 +291,7 @@ class Kronos(nn.Module, PyTorchModelHubMixin):
             s2_ids (torch.Tensor): Input tensor of s2 token IDs. Shape: [batch_size, seq_len]
             stamp (torch.Tensor, optional): Temporal stamp tensor. Shape: [batch_size, seq_len]. Defaults to None.
             padding_mask (torch.Tensor, optional): Mask for padding tokens. Shape: [batch_size, seq_len]. Defaults to None.
+            kv_caches (list[dict], optional): Per-layer KV cache dicts for incremental autoregressive decoding.
 
         Returns:
             Tuple[torch.Tensor, torch.Tensor]:
@@ -299,8 +304,9 @@ class Kronos(nn.Module, PyTorchModelHubMixin):
             x = x + time_embedding
         x = self.token_drop(x)
 
-        for layer in self.transformer:
-            x = layer(x, key_padding_mask=padding_mask)
+        for idx, layer in enumerate(self.transformer):
+            layer_cache = kv_caches[idx] if kv_caches is not None else None
+            x = layer(x, key_padding_mask=padding_mask, kv_cache=layer_cache)
 
         x = self.norm(x)
 
@@ -344,12 +350,15 @@ def top_k_top_p_filtering(
         Make sure we keep at least min_tokens_to_keep per batch example in the output
     From: https://gist.github.com/thomwolf/1a5a29f6962089e871b94cbd09daf317
     """
+    logits = logits.clone()
+    top_k = int(top_k) if top_k is not None else 0
+    top_p = float(top_p) if top_p is not None else 1.0
+
     if top_k > 0:
         top_k = min(max(top_k, min_tokens_to_keep), logits.size(-1))  # Safety check
         # Remove all tokens with a probability less than the last token of the top-k
         indices_to_remove = logits < torch.topk(logits, top_k)[0][..., -1, None]
         logits[indices_to_remove] = filter_value
-        return logits
 
     if top_p < 1.0:
         sorted_logits, sorted_indices = torch.sort(logits, descending=True)
@@ -367,14 +376,17 @@ def top_k_top_p_filtering(
         # scatter sorted tensors to original indexing
         indices_to_remove = sorted_indices_to_remove.scatter(1, sorted_indices, sorted_indices_to_remove)
         logits[indices_to_remove] = filter_value
-        return logits
+
+    return logits
 
 
 def sample_from_logits(logits, temperature=1.0, top_k=None, top_p=None, sample_logits=True):
-    logits = logits / temperature
-    if top_k is not None or top_p is not None:
-        if top_k > 0 or top_p < 1.0:
-            logits = top_k_top_p_filtering(logits, top_k=top_k, top_p=top_p)
+    safe_temp = max(float(temperature) if temperature is not None else 1.0, 1e-5)
+    logits = logits / safe_temp
+    k_val = int(top_k) if top_k is not None else 0
+    p_val = float(top_p) if top_p is not None else 1.0
+    if k_val > 0 or p_val < 1.0:
+        logits = top_k_top_p_filtering(logits, top_k=k_val, top_p=p_val)
 
     probs = F.softmax(logits, dim=-1)
 
@@ -386,7 +398,23 @@ def sample_from_logits(logits, temperature=1.0, top_k=None, top_p=None, sample_l
     return x
 
 
-def auto_regressive_inference(tokenizer, model, x, x_stamp, y_stamp, max_context, pred_len, clip=5, T=1.0, top_k=0, top_p=0.99, sample_count=5, verbose=False):
+def auto_regressive_inference(
+    tokenizer,
+    model,
+    x,
+    x_stamp,
+    y_stamp,
+    max_context,
+    pred_len,
+    clip=5,
+    T=1.0,
+    top_k=0,
+    top_p=0.99,
+    sample_count=5,
+    verbose=False,
+    use_kv_cache=True,
+    return_samples=False,
+):
     with torch.no_grad():
         x = torch.clip(x, -clip, clip)
 
@@ -396,7 +424,7 @@ def auto_regressive_inference(tokenizer, model, x, x_stamp, y_stamp, max_context
         y_stamp = y_stamp.unsqueeze(1).repeat(1, sample_count, 1, 1).reshape(-1, y_stamp.size(1), y_stamp.size(2)).to(device)
 
         x_token = tokenizer.encode(x, half=True)
-        
+
         initial_seq_len = x.size(1)
         batch_size = x_token[0].size(0)
         total_seq_len = initial_seq_len + pred_len
@@ -413,6 +441,9 @@ def auto_regressive_inference(tokenizer, model, x, x_stamp, y_stamp, max_context
             pre_buffer[:, :buffer_len] = x_token[0][:, start_idx:start_idx + buffer_len]
             post_buffer[:, :buffer_len] = x_token[1][:, start_idx:start_idx + buffer_len]
 
+        kv_caches = None
+        cached_context = None
+
         if verbose:
             ran = trange
         else:
@@ -421,19 +452,46 @@ def auto_regressive_inference(tokenizer, model, x, x_stamp, y_stamp, max_context
             current_seq_len = initial_seq_len + i
             window_len = min(current_seq_len, max_context)
 
-            if current_seq_len <= max_context:
-                input_tokens = [
-                    pre_buffer[:, :window_len],
-                    post_buffer[:, :window_len]
-                ]
+            if use_kv_cache and current_seq_len <= max_context:
+                if kv_caches is None:
+                    kv_caches = [{'k': None, 'v': None} for _ in range(len(model.transformer))]
+                    input_tokens = [
+                        pre_buffer[:, :window_len],
+                        post_buffer[:, :window_len]
+                    ]
+                    context_end = current_seq_len
+                    context_start = max(0, context_end - max_context)
+                    current_stamp = full_stamp[:, context_start:context_end, :].contiguous()
+                    s1_logits, context = model.decode_s1(
+                        input_tokens[0], input_tokens[1], current_stamp, kv_caches=kv_caches
+                    )
+                    cached_context = context
+                else:
+                    step_pre = pre_buffer[:, window_len - 1 : window_len]
+                    step_post = post_buffer[:, window_len - 1 : window_len]
+                    step_stamp = full_stamp[:, current_seq_len - 1 : current_seq_len, :].contiguous()
+                    s1_logits, step_context = model.decode_s1(
+                        step_pre, step_post, step_stamp, kv_caches=kv_caches
+                    )
+                    cached_context = torch.cat([cached_context, step_context], dim=1)
+                    context = cached_context
             else:
-                input_tokens = [pre_buffer, post_buffer]
+                kv_caches = None
+                cached_context = None
+                if current_seq_len <= max_context:
+                    input_tokens = [
+                        pre_buffer[:, :window_len],
+                        post_buffer[:, :window_len]
+                    ]
+                else:
+                    input_tokens = [pre_buffer, post_buffer]
 
-            context_end = current_seq_len
-            context_start = max(0, context_end - max_context)
-            current_stamp = full_stamp[:, context_start:context_end, :].contiguous()
+                context_end = current_seq_len
+                context_start = max(0, context_end - max_context)
+                current_stamp = full_stamp[:, context_start:context_end, :].contiguous()
 
-            s1_logits, context = model.decode_s1(input_tokens[0], input_tokens[1], current_stamp)
+                s1_logits, context = model.decode_s1(input_tokens[0], input_tokens[1], current_stamp)
+
             s1_logits = s1_logits[:, -1, :]
             sample_pre = sample_from_logits(s1_logits, temperature=T, top_k=top_k, top_p=top_p, sample_logits=True)
 
@@ -463,9 +521,11 @@ def auto_regressive_inference(tokenizer, model, x, x_stamp, y_stamp, max_context
         ]
         z = tokenizer.decode(input_tokens, half=True)
         z = z.reshape(-1, sample_count, z.size(1), z.size(2))
-        preds = z.cpu().numpy()
-        preds = np.mean(preds, axis=1)
+        all_samples = z.cpu().numpy()
+        preds = np.mean(all_samples, axis=1)
 
+        if return_samples:
+            return preds, all_samples
         return preds
 
 
@@ -504,19 +564,53 @@ class KronosPredictor:
 
         self.tokenizer = self.tokenizer.to(self.device)
         self.model = self.model.to(self.device)
+        self.tokenizer.eval()
+        self.model.eval()
 
-    def generate(self, x, x_stamp, y_stamp, pred_len, T, top_k, top_p, sample_count, verbose):
+    def generate(self, x, x_stamp, y_stamp, pred_len, T, top_k, top_p, sample_count, verbose, use_kv_cache=True, return_samples=False):
 
         x_tensor = torch.from_numpy(np.array(x).astype(np.float32)).to(self.device)
         x_stamp_tensor = torch.from_numpy(np.array(x_stamp).astype(np.float32)).to(self.device)
         y_stamp_tensor = torch.from_numpy(np.array(y_stamp).astype(np.float32)).to(self.device)
 
-        preds = auto_regressive_inference(self.tokenizer, self.model, x_tensor, x_stamp_tensor, y_stamp_tensor, self.max_context, pred_len,
-                                          self.clip, T, top_k, top_p, sample_count, verbose)
-        preds = preds[:, -pred_len:, :]
+        res = auto_regressive_inference(
+            self.tokenizer,
+            self.model,
+            x_tensor,
+            x_stamp_tensor,
+            y_stamp_tensor,
+            self.max_context,
+            pred_len,
+            self.clip,
+            T,
+            top_k,
+            top_p,
+            sample_count,
+            verbose,
+            use_kv_cache=use_kv_cache,
+            return_samples=return_samples,
+        )
+        if return_samples:
+            preds, all_samples = res
+            return preds[:, -pred_len:, :], all_samples[:, :, -pred_len:, :]
+        preds = res[:, -pred_len:, :]
         return preds
 
-    def predict(self, df, x_timestamp, y_timestamp, pred_len, T=1.0, top_k=0, top_p=0.9, sample_count=1, verbose=True):
+    def predict(
+        self,
+        df,
+        x_timestamp,
+        y_timestamp,
+        pred_len,
+        T=1.0,
+        top_k=0,
+        top_p=0.9,
+        sample_count=1,
+        verbose=True,
+        use_kv_cache=True,
+        return_distribution=False,
+        norm_window=None,
+    ):
 
         if not isinstance(df, pd.DataFrame):
             raise ValueError("Input must be a pandas DataFrame.")
@@ -534,6 +628,11 @@ class KronosPredictor:
         if df[self.price_cols + [self.vol_col, self.amt_vol]].isnull().values.any():
             raise ValueError("Input DataFrame contains NaN values in price or volume columns.")
 
+        if isinstance(x_timestamp, pd.DatetimeIndex):
+            x_timestamp = pd.Series(x_timestamp, name='timestamps')
+        if isinstance(y_timestamp, pd.DatetimeIndex):
+            y_timestamp = pd.Series(y_timestamp, name='timestamps')
+
         x_time_df = calc_time_stamps(x_timestamp)
         y_time_df = calc_time_stamps(y_timestamp)
 
@@ -541,7 +640,11 @@ class KronosPredictor:
         x_stamp = x_time_df.values.astype(np.float32)
         y_stamp = y_time_df.values.astype(np.float32)
 
-        x_mean, x_std = np.mean(x, axis=0), np.std(x, axis=0)
+        if norm_window is not None and 10 <= int(norm_window) < len(x):
+            ref_slice = x[-int(norm_window):]
+            x_mean, x_std = np.mean(ref_slice, axis=0), np.std(ref_slice, axis=0)
+        else:
+            x_mean, x_std = np.mean(x, axis=0), np.std(x, axis=0)
 
         x = (x - x_mean) / (x_std + 1e-5)
         x = np.clip(x, -self.clip, self.clip)
@@ -550,7 +653,37 @@ class KronosPredictor:
         x_stamp = x_stamp[np.newaxis, :]
         y_stamp = y_stamp[np.newaxis, :]
 
-        preds = self.generate(x, x_stamp, y_stamp, pred_len, T, top_k, top_p, sample_count, verbose)
+        if return_distribution:
+            preds, all_samples = self.generate(
+                x, x_stamp, y_stamp, pred_len, T, top_k, top_p, sample_count, verbose,
+                use_kv_cache=use_kv_cache, return_samples=True
+            )
+            preds = preds.squeeze(0) * (x_std + 1e-5) + x_mean
+            samples_denorm = all_samples.squeeze(0) * (x_std + 1e-5) + x_mean  # (sample_count, pred_len, 6)
+            pred_df = pd.DataFrame(preds, columns=self.price_cols + [self.vol_col, self.amt_vol], index=y_timestamp)
+            close_samples = samples_denorm[:, :, 3]  # (sample_count, pred_len)
+            last_close = float(df['close'].iloc[-1])
+            q10_close = np.quantile(close_samples, 0.10, axis=0)
+            q50_close = np.quantile(close_samples, 0.50, axis=0)
+            q90_close = np.quantile(close_samples, 0.90, axis=0)
+            dist_info = {
+                'samples': samples_denorm,
+                'samples_close': close_samples,
+                'p10': q10_close,
+                'p50': q50_close,
+                'p90': q90_close,
+                'q10_close': q10_close,
+                'q25_close': np.quantile(close_samples, 0.25, axis=0),
+                'q50_close': q50_close,
+                'q75_close': np.quantile(close_samples, 0.75, axis=0),
+                'q90_close': q90_close,
+                'std_close': np.std(close_samples, axis=0),
+                'prob_up': float(np.mean(close_samples[:, -1] > last_close)),
+                'prob_up_series': np.mean(close_samples > last_close, axis=0),
+            }
+            return pred_df, dist_info
+
+        preds = self.generate(x, x_stamp, y_stamp, pred_len, T, top_k, top_p, sample_count, verbose, use_kv_cache=use_kv_cache)
 
         preds = preds.squeeze(0)
         preds = preds * (x_std + 1e-5) + x_mean
@@ -659,4 +792,11 @@ class KronosPredictor:
             pred_dfs.append(pred_df)
 
         return pred_dfs
+
+
+# Primary Neo Foundation Model Aliases
+NeoTokenizer = KronosTokenizer
+Neo = Kronos
+NeoPredictor = KronosPredictor
+
 

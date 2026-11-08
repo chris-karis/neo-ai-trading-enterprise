@@ -29,7 +29,7 @@ class DifferentiableEntropyFunction(Function):
         grad_array = -grad_output * (torch.log(prob) + 1) / zi.numel() / ctx.K
         reord_grad = grad_array[zi.flatten()].reshape(zi.shape)
         grad_input = reord_grad.unsqueeze(-1) * zq
-        return grad_input, None, None, None, None
+        return grad_input, None, None, None
 
 
 def codebook_entropy(zq, basis, K, eps=1e-4):
@@ -206,7 +206,7 @@ class BinarySphericalQuantizer(nn.Module):
         q_scale = 1. / (self.embed_dim ** 0.5) if self.l2_norm else 1.
         z_q = z_q * q_scale
         if self.input_format == 'bchw':
-            h, w = int(z_q.shape[1] ** 0.5)
+            h = w = int(z_q.shape[1] ** 0.5)
             assert h * w == z_q.shape[1], 'Invalid sequence length'
             z_q = rearrange(z_q, 'b (h w) c -> b c h w', h=h)
         return z_q
@@ -216,7 +216,7 @@ class BinarySphericalQuantizer(nn.Module):
         q_scale = 1. / (self.embed_dim ** 0.5) if self.l2_norm else 1.
         z_q = z_q * q_scale
         if self.input_format == 'bchw':
-            h, w = int(z_q.shape[1] ** 0.5)
+            h = w = int(z_q.shape[1] ** 0.5)
             assert h * w == z_q.shape[1], 'Invalid sequence length'
             z_q = rearrange(z_q, 'b (h w) c -> b c h w', h=h)
         return z_q
@@ -291,16 +291,32 @@ class RotaryPositionalEmbedding(nn.Module):
         self.sin_cached = None
 
     def _update_cos_sin_cache(self, x, seq_len):
-        if seq_len != self.seq_len_cached:
+        if (
+            seq_len != self.seq_len_cached
+            or self.cos_cached is None
+            or self.cos_cached.device != x.device
+            or self.cos_cached.dtype != x.dtype
+        ):
             self.seq_len_cached = seq_len
             t = torch.arange(seq_len, device=x.device).type_as(self.inv_freq)
             freqs = torch.einsum('i,j->ij', t, self.inv_freq)
             emb = torch.cat((freqs, freqs), dim=-1).to(x.device)
-            self.cos_cached = emb.cos()[None, None, :, :]
-            self.sin_cached = emb.sin()[None, None, :, :]
+            self.cos_cached = emb.cos()[None, None, :, :].to(x.dtype)
+            self.sin_cached = emb.sin()[None, None, :, :].to(x.dtype)
         return self.cos_cached, self.sin_cached
 
-    def forward(self, q, k):
+    def forward(self, q, k, pos_offset: int = 0):
+        if pos_offset > 0:
+            total_len = pos_offset + q.shape[-2]
+            cos, sin = self._update_cos_sin_cache(q, total_len)
+            cos_q = cos[:, :, pos_offset:total_len, :]
+            sin_q = sin[:, :, pos_offset:total_len, :]
+            cos_k = cos[:, :, pos_offset:total_len, :]
+            sin_k = sin[:, :, pos_offset:total_len, :]
+            return (
+                (q * cos_q) + (self._rotate_half(q) * sin_q),
+                (k * cos_k) + (self._rotate_half(k) * sin_k),
+            )
         cos, sin = self._update_cos_sin_cache(q, q.shape[-2])
         return (
             (q * cos) + (self._rotate_half(q) * sin),
@@ -310,6 +326,18 @@ class RotaryPositionalEmbedding(nn.Module):
     def _rotate_half(self, x):
         x1, x2 = x.chunk(2, dim=-1)
         return torch.cat((-x2, x1), dim=-1)
+
+
+class LayerKVCache(dict):
+    """Per-layer Key/Value cache for incremental autoregressive Transformer decoding."""
+
+    def __init__(self, k=None, v=None):
+        super().__init__(k=k, v=v)
+
+    @property
+    def seq_len(self) -> int:
+        k = self.get("k")
+        return int(k.size(2)) if k is not None else 0
 
 
 class MultiHeadAttentionWithRoPE(nn.Module):
@@ -327,18 +355,36 @@ class MultiHeadAttentionWithRoPE(nn.Module):
         self.attn_dropout_p = attn_dropout_p
         self.resid_dropout = nn.Dropout(resid_dropout_p)
 
-    def forward(self, x, key_padding_mask=None):
+    def forward(self, x, key_padding_mask=None, kv_cache=None):
         batch_size, seq_len, _ = x.shape
 
         q = self.q_proj(x).view(batch_size, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(batch_size, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(batch_size, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
 
-        q, k = self.rotary(q, k)
+        pos_offset = 0
+        if kv_cache is not None and kv_cache.get('k') is not None:
+            pos_offset = kv_cache['k'].size(2)
+
+        q, k = self.rotary(q, k, pos_offset=pos_offset)
+
+        if kv_cache is not None:
+            if kv_cache.get('k') is not None:
+                k = torch.cat([kv_cache['k'], k], dim=2)
+                v = torch.cat([kv_cache['v'], v], dim=2)
+            kv_cache['k'] = k
+            kv_cache['v'] = v
+
+        k_len = k.size(2)
+        is_causal = (seq_len > 1) and (key_padding_mask is None)
 
         if key_padding_mask is not None:
-            attn_mask = key_padding_mask.unsqueeze(1).unsqueeze(2)  # [batch, 1, 1, seq_len]
-            attn_mask = attn_mask.expand(-1, self.n_heads, seq_len, -1)  # [batch, n_heads, q_len, k_len]
+            # Convert padding mask (True/1 = padded) into additive float mask combined with causal mask
+            pad_bool = key_padding_mask.bool().unsqueeze(1).unsqueeze(2)  # [B, 1, 1, k_len]
+            causal_bool = torch.ones((seq_len, k_len), dtype=torch.bool, device=x.device).tril(diagonal=k_len - seq_len)
+            combined_keep = causal_bool.unsqueeze(0).unsqueeze(0) & (~pad_bool)
+            attn_mask = torch.zeros((batch_size, 1, seq_len, k_len), dtype=q.dtype, device=x.device)
+            attn_mask = attn_mask.masked_fill(~combined_keep, float('-inf'))
         else:
             attn_mask = None
 
@@ -346,7 +392,7 @@ class MultiHeadAttentionWithRoPE(nn.Module):
             q, k, v,
             attn_mask=attn_mask,
             dropout_p=self.attn_dropout_p if self.training else 0.0,
-            is_causal=True
+            is_causal=is_causal
         )
 
         attn_output = attn_output.transpose(1, 2).contiguous().view(batch_size, seq_len, self.d_model)
@@ -354,8 +400,10 @@ class MultiHeadAttentionWithRoPE(nn.Module):
 
 
 class MultiHeadCrossAttentionWithRoPE(nn.Module):
-    def __init__(self, d_model, n_heads, attn_dropout_p=0.0, resid_dropout=0.0):
+    def __init__(self, d_model, n_heads, attn_dropout_p=0.0, resid_dropout=0.0, resid_dropout_p=None):
         super().__init__()
+        if resid_dropout_p is not None:
+            resid_dropout = resid_dropout_p
         self.d_model = d_model
         self.n_heads = n_heads
         self.head_dim = d_model // n_heads
@@ -378,13 +426,20 @@ class MultiHeadCrossAttentionWithRoPE(nn.Module):
 
         q, k = self.rotary(q, k)
 
+        # Only use causal mask when query and key are full parallel sequences (training), never when q_len == 1 in decode_s2
+        is_causal_flag = self.training and (q_len == seq_len) and (key_padding_mask is None)
+
         if key_padding_mask is not None:
-            attn_mask = key_padding_mask.unsqueeze(1).unsqueeze(2)
-            attn_mask = attn_mask.expand(-1, self.n_heads, q_len, -1)
+            pad_bool = key_padding_mask.bool().unsqueeze(1).unsqueeze(2)
+            if self.training and q_len == seq_len:
+                causal_bool = torch.ones((q_len, seq_len), dtype=torch.bool, device=query.device).tril()
+                combined_keep = causal_bool.unsqueeze(0).unsqueeze(0) & (~pad_bool)
+            else:
+                combined_keep = ~pad_bool.expand(batch_size, 1, q_len, seq_len)
+            attn_mask = torch.zeros((batch_size, 1, q_len, seq_len), dtype=q.dtype, device=query.device)
+            attn_mask = attn_mask.masked_fill(~combined_keep, float('-inf'))
         else:
             attn_mask = None
-
-        is_causal_flag = self.training
 
         attn_output = F.scaled_dot_product_attention(
             q, k, v,
@@ -470,10 +525,10 @@ class TransformerBlock(nn.Module):
         self.norm2 = RMSNorm(d_model)
         self.ffn = FeedForward(d_model, ff_dim, ffn_dropout_p)
 
-    def forward(self, x, key_padding_mask=None):
+    def forward(self, x, key_padding_mask=None, kv_cache=None):
         residual = x
         x = self.norm1(x)
-        attn_out = self.self_attn(x, key_padding_mask=key_padding_mask)
+        attn_out = self.self_attn(x, key_padding_mask=key_padding_mask, kv_cache=kv_cache)
         x = residual + attn_out
 
         residual = x
@@ -518,7 +573,7 @@ class FixedEmbedding(nn.Module):
         super(FixedEmbedding, self).__init__()
 
         w = torch.zeros(c_in, d_model).float()
-        w.require_grad = False
+        w.requires_grad = False
 
         position = torch.arange(0, c_in).float().unsqueeze(1)
         div_term = (torch.arange(0, d_model, 2).float() * -(math.log(10000.0) / d_model)).exp()
