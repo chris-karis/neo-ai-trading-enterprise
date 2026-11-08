@@ -579,6 +579,64 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Panel 4: Fortpesa M-Pesa Gateway (Kenya KSh) -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <span class="panel-title">Fortpesa M-Pesa Gateway (Kenya)</span>
+                        <span class="badge" id="fp-status-badge" style="background: rgba(132, 142, 156, 0.1); color: var(--text-secondary);">Disconnected</span>
+                    </div>
+                    <div class="panel-body">
+                        <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 12px; font-family: var(--font-mono); line-height: 1.4;">
+                            Connect your open <a href="https://fortpesa.co.ke" target="_blank" style="color: var(--accent-primary); text-decoration: none;">fortpesa.co.ke</a> dashboard to bill clients in KSh and receive M-Pesa payments via STK Push.
+                        </div>
+
+                        <!-- Config Form -->
+                        <form id="fpConfigForm" onsubmit="handleFortpesaSave(event)">
+                            <div class="form-row">
+                                <label for="fp-api-key">Fortpesa API Key (Settings &rarr; API keys)</label>
+                                <input type="password" id="fp-api-key" placeholder="pb_live_••••••••••••••••••••••••" autocomplete="off" required>
+                            </div>
+                            <div class="form-row">
+                                <label for="fp-channel-id">Payment Channel ID (Channels Menu)</label>
+                                <input type="text" id="fp-channel-id" placeholder="e.g. 42 (Paybill or Till Channel ID)" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary" id="btn-fp-save" style="width: 100%; margin-bottom: 16px;">
+                                Save Gateway Credentials
+                            </button>
+                        </form>
+
+                        <!-- STK Push Trigger Tool -->
+                        <div style="border-top: 1px solid var(--border-subtle); padding-top: 14px; margin-top: 4px;">
+                            <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); font-family: var(--font-mono); margin-bottom: 8px;">
+                                Send Client M-Pesa STK Prompt
+                            </div>
+                            <form id="fpStkForm" onsubmit="handleFortpesaStkPush(event)">
+                                <div class="form-row-grid">
+                                    <div>
+                                        <label for="fp-phone">Client Phone (Safaricom)</label>
+                                        <input type="text" id="fp-phone" placeholder="0712345678" required>
+                                    </div>
+                                    <div>
+                                        <label for="fp-amount">Amount (KSh)</label>
+                                        <input type="number" id="fp-amount" placeholder="1000" min="1" step="50" required>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <label for="fp-ref">Account Reference</label>
+                                    <input type="text" id="fp-ref" value="NEO-TERMINAL" required>
+                                </div>
+                                <button type="submit" class="btn" id="btn-fp-stk" style="width: 100%;">
+                                    Trigger M-Pesa STK Push
+                                </button>
+                            </form>
+                            <div id="fp-stk-feedback" class="key-output-box" style="display: none; margin-top: 10px;">
+                                <div class="kpi-label" id="fp-stk-label">Status:</div>
+                                <div class="key-output-text" id="fp-stk-msg" style="word-break: break-all;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -846,9 +904,114 @@
             window.location.href = '/admin/login';
         }
 
+        // Fortpesa M-Pesa Gateway
+        async function loadFortpesaStatus() {
+            try {
+                const res = await fetch('/api/admin/fortpesa/status');
+                const data = await res.json();
+                if (!data.success) return;
+
+                const st = data.status;
+                const badge = document.getElementById('fp-status-badge');
+                if (st.connected) {
+                    badge.innerText = 'Connected';
+                    badge.style.background = 'rgba(14, 203, 129, 0.15)';
+                    badge.style.color = '#0ecb81';
+                    if (st.channel_id) {
+                        document.getElementById('fp-channel-id').value = st.channel_id;
+                    }
+                    if (st.api_key_masked) {
+                        document.getElementById('fp-api-key').placeholder = st.api_key_masked;
+                    }
+                } else {
+                    badge.innerText = 'Disconnected';
+                    badge.style.background = 'rgba(132, 142, 156, 0.1)';
+                    badge.style.color = 'var(--text-secondary)';
+                }
+            } catch (e) {}
+        }
+
+        async function handleFortpesaSave(e) {
+            e.preventDefault();
+            const apiKey = document.getElementById('fp-api-key').value.trim();
+            const channelId = document.getElementById('fp-channel-id').value.trim();
+            const btn = document.getElementById('btn-fp-save');
+
+            btn.disabled = true;
+            btn.innerText = 'Saving Gateway...';
+
+            try {
+                const res = await fetch('/api/admin/fortpesa/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ api_key: apiKey, channel_id: channelId })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert('Fortpesa M-Pesa credentials saved successfully!');
+                    loadFortpesaStatus();
+                } else {
+                    alert('Error: ' + (data.error || 'Failed to save configuration.'));
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Save Gateway Credentials';
+            }
+        }
+
+        async function handleFortpesaStkPush(e) {
+            e.preventDefault();
+            const phone = document.getElementById('fp-phone').value.trim();
+            const amount = document.getElementById('fp-amount').value;
+            const ref = document.getElementById('fp-ref').value.trim();
+            const btn = document.getElementById('btn-fp-stk');
+            const feedbackBox = document.getElementById('fp-stk-feedback');
+            const feedbackMsg = document.getElementById('fp-stk-msg');
+            const feedbackLabel = document.getElementById('fp-stk-label');
+
+            btn.disabled = true;
+            btn.innerText = 'Dispatching STK Push...';
+            feedbackBox.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/admin/fortpesa/stk-push', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        phone: phone,
+                        amount_ksh: parseFloat(amount),
+                        account_reference: ref
+                    })
+                });
+                const data = await res.json();
+                feedbackBox.style.display = 'block';
+
+                if (res.ok && data.success) {
+                    feedbackLabel.innerText = 'STK Prompt Sent:';
+                    feedbackLabel.style.color = 'var(--signal-up)';
+                    feedbackMsg.innerText = `Prompt sent to ${data.phone} for KSh ${data.amount_ksh}. Client will receive M-Pesa PIN prompt on their phone.`;
+                } else {
+                    feedbackLabel.innerText = 'STK Error:';
+                    feedbackLabel.style.color = 'var(--signal-down)';
+                    feedbackMsg.innerText = data.error || 'Failed to initiate STK push.';
+                }
+            } catch (err) {
+                feedbackBox.style.display = 'block';
+                feedbackLabel.innerText = 'Connection Error:';
+                feedbackLabel.style.color = 'var(--signal-down)';
+                feedbackMsg.innerText = err.message;
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Trigger M-Pesa STK Push';
+            }
+        }
+
         // Initial fetch
         loadOverview();
         loadRegistry();
+        loadFortpesaStatus();
     </script>
 </body>
 </html>

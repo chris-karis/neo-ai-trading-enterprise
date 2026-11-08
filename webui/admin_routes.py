@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.join(PROJECT_ROOT, "webui"))
 from license_gate import generate_license_key, verify_license_key, get_hardware_fingerprint, license_manager
 from database import db_engine
 from broker_alerts_bridge import broker_bridge
+from fortpesa_engine import fortpesa_engine
 
 ADMIN_KEY = os.environ.get("NEO_ADMIN_KEY", "neo-admin-chris-2026")
 
@@ -411,3 +412,65 @@ def trigger_database_backup():
         return jsonify({"success": True, "output": res.stdout.strip()})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
+
+
+# ==============================================================================
+# FORTPESA M-PESA KENYA PAYMENT GATEWAY ENDPOINTS
+# ==============================================================================
+
+@admin_bp.route("/api/admin/fortpesa/status", methods=["GET"])
+def get_fortpesa_status():
+    """Returns Fortpesa connection status and credentials masking."""
+    return jsonify({
+        "success": True,
+        "status": fortpesa_engine.get_status()
+    })
+
+
+@admin_bp.route("/api/admin/fortpesa/config", methods=["POST"])
+def save_fortpesa_config():
+    """Saves Fortpesa API credentials to disk and runtime environment."""
+    data = request.get_json(silent=True) or {}
+    api_key = data.get("api_key", "").strip()
+    channel_id = str(data.get("channel_id", "")).strip()
+    webhook_secret = data.get("webhook_secret", "").strip()
+
+    if not api_key:
+        return jsonify({"success": False, "error": "API Key is required."}), 400
+    if not channel_id:
+        return jsonify({"success": False, "error": "Channel ID is required."}), 400
+
+    result = fortpesa_engine.save_config(api_key, channel_id, webhook_secret)
+    return jsonify(result)
+
+
+@admin_bp.route("/api/admin/fortpesa/stk-push", methods=["POST"])
+def trigger_fortpesa_stk_push():
+    """Initiates an M-Pesa STK Push prompt to a client's phone via Fortpesa."""
+    data = request.get_json(silent=True) or {}
+    phone = data.get("phone", "").strip()
+    amount_ksh = data.get("amount_ksh", 0)
+    account_reference = data.get("account_reference", "NEO-LIC").strip()
+    client_name = data.get("client_name", "").strip()
+
+    if not phone:
+        return jsonify({"success": False, "error": "Client phone number is required (e.g. 0712345678)."}), 400
+
+    try:
+        amt = float(amount_ksh)
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "Invalid amount in KSh."}), 400
+
+    if amt < 1:
+        return jsonify({"success": False, "error": "Amount must be at least 1 KSh."}), 400
+
+    result = fortpesa_engine.initiate_stk_push(
+        phone=phone,
+        amount_ksh=amt,
+        account_reference=account_reference,
+        client_name=client_name
+    )
+
+    if result.get("success"):
+        return jsonify(result)
+    return jsonify(result), 400
