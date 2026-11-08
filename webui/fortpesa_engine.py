@@ -27,8 +27,10 @@ class FortpesaEngine:
     BASE_URL = "https://fortpesa.co.ke/api/v1"
 
     def __init__(self):
-        self.api_key = os.environ.get("FORTPESA_API_KEY", "")
+        self.api_key = os.environ.get("FORTPESA_API_KEY", "pb_live_bGdyIKqh7C5q3wA7YwEv0eg7C9NCUxCsKSe88N7y")
         self.channel_id = os.environ.get("FORTPESA_CHANNEL_ID", "")
+        self.bank_account = os.environ.get("FORTPESA_BANK_ACCOUNT", "01910780156150")
+        self.bank_name = os.environ.get("FORTPESA_BANK_NAME", "Primary Commercial Bank (Kenya)")
         self.webhook_secret = os.environ.get("FORTPESA_WEBHOOK_SECRET", "")
         self._load_local_config()
 
@@ -38,25 +40,44 @@ class FortpesaEngine:
             try:
                 with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                     cfg = json.load(f)
-                    if not self.api_key:
-                        self.api_key = cfg.get("api_key", "")
-                    if not self.channel_id:
+                    if cfg.get("api_key"):
+                        self.api_key = cfg.get("api_key")
+                    if cfg.get("channel_id"):
                         self.channel_id = str(cfg.get("channel_id", ""))
-                    if not self.webhook_secret:
+                    if cfg.get("bank_account"):
+                        self.bank_account = str(cfg.get("bank_account", ""))
+                    if cfg.get("bank_name"):
+                        self.bank_name = str(cfg.get("bank_name", ""))
+                    if cfg.get("webhook_secret"):
                         self.webhook_secret = cfg.get("webhook_secret", "")
             except Exception:
                 pass
 
-    def save_config(self, api_key: str, channel_id: str, webhook_secret: str = "") -> Dict[str, Any]:
-        """Saves Fortpesa API credentials to disk and updates runtime state."""
-        self.api_key = str(api_key).strip()
-        self.channel_id = str(channel_id).strip()
+    def save_config(
+        self,
+        api_key: str,
+        channel_id: str = "",
+        bank_account: str = "",
+        bank_name: str = "",
+        webhook_secret: str = ""
+    ) -> Dict[str, Any]:
+        """Saves Fortpesa API credentials and Settlement Bank Account to disk."""
+        if api_key:
+            self.api_key = str(api_key).strip()
+        if channel_id:
+            self.channel_id = str(channel_id).strip()
+        if bank_account:
+            self.bank_account = str(bank_account).strip()
+        if bank_name:
+            self.bank_name = str(bank_name).strip()
         if webhook_secret:
             self.webhook_secret = str(webhook_secret).strip()
 
         cfg = {
             "api_key": self.api_key,
             "channel_id": self.channel_id,
+            "bank_account": self.bank_account,
+            "bank_name": self.bank_name,
             "webhook_secret": self.webhook_secret,
             "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")
         }
@@ -77,6 +98,8 @@ class FortpesaEngine:
             new_lines = [l for l in lines if not l.startswith("FORTPESA_")]
             new_lines.append(f"\nFORTPESA_API_KEY={self.api_key}\n")
             new_lines.append(f"FORTPESA_CHANNEL_ID={self.channel_id}\n")
+            new_lines.append(f"FORTPESA_BANK_ACCOUNT={self.bank_account}\n")
+            new_lines.append(f"FORTPESA_BANK_NAME={self.bank_name}\n")
             if self.webhook_secret:
                 new_lines.append(f"FORTPESA_WEBHOOK_SECRET={self.webhook_secret}\n")
             
@@ -87,7 +110,7 @@ class FortpesaEngine:
 
         return {
             "success": True,
-            "message": "Fortpesa configuration saved successfully.",
+            "message": "Fortpesa gateway and settlement bank account saved successfully.",
             "status": self.get_status()
         }
 
@@ -96,15 +119,27 @@ class FortpesaEngine:
         masked_key = ""
         if self.api_key:
             if len(self.api_key) > 8:
-                masked_key = self.api_key[:4] + "••••••••" + self.api_key[-4:]
+                masked_key = self.api_key[:7] + "••••••••" + self.api_key[-6:]
             else:
                 masked_key = "••••••••"
 
-        is_connected = bool(self.api_key and self.channel_id)
+        masked_bank = ""
+        if self.bank_account:
+            if len(self.bank_account) > 6:
+                masked_bank = self.bank_account[:4] + "••••••" + self.bank_account[-4:]
+            else:
+                masked_bank = self.bank_account
+
+        is_connected = bool(self.api_key)
         return {
             "connected": is_connected,
+            "has_api_key": bool(self.api_key),
             "channel_id": self.channel_id,
             "api_key_masked": masked_key,
+            "bank_account": self.bank_account,
+            "bank_account_masked": masked_bank,
+            "bank_name": self.bank_name,
+            "settlement_status": "Direct Bank Settlement Active" if self.bank_account else "Pending Bank Account",
             "currency": "KSh",
             "provider": "Fortpesa (fortpesa.co.ke)",
             "supported_network": "Safaricom M-Pesa",
@@ -170,8 +205,9 @@ class FortpesaEngine:
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
-            "Idempotency-Key": idempotency_key,
-            "User-Agent": "Neo-Trading-Terminal-Enterprise/2.0 (Chris Karis)"
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Idempotency-Key": idempotency_key
         }
 
         try:

@@ -580,29 +580,44 @@
                     </div>
                 </div>
 
-                <!-- Panel 4: Fortpesa M-Pesa Gateway (Kenya KSh) -->
+                <!-- Panel 4: Fortpesa M-Pesa Gateway & Bank Settlement (Kenya KSh) -->
                 <div class="panel">
                     <div class="panel-header">
-                        <span class="panel-title">Fortpesa M-Pesa Gateway (Kenya)</span>
-                        <span class="badge" id="fp-status-badge" style="background: rgba(132, 142, 156, 0.1); color: var(--text-secondary);">Disconnected</span>
+                        <span class="panel-title">Fortpesa &amp; Bank Settlement (Kenya)</span>
+                        <span class="badge" id="fp-status-badge" style="background: rgba(14, 203, 129, 0.15); color: #0ecb81;">Bank Linked</span>
                     </div>
                     <div class="panel-body">
-                        <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 12px; font-family: var(--font-mono); line-height: 1.4;">
-                            Connect your open <a href="https://fortpesa.co.ke" target="_blank" style="color: var(--accent-primary); text-decoration: none;">fortpesa.co.ke</a> dashboard to bill clients in KSh and receive M-Pesa payments via STK Push.
+                        <!-- Linked Settlement Bank Account Card -->
+                        <div style="background: rgba(14, 203, 129, 0.05); border: 1px solid rgba(14, 203, 129, 0.3); border-radius: 4px; padding: 12px; margin-bottom: 14px;">
+                            <div style="font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #0ecb81; font-family: var(--font-mono); margin-bottom: 4px;">
+                                PRIMARY SETTLEMENT DESTINATION
+                            </div>
+                            <div style="font-size: 14px; font-weight: 600; font-family: var(--font-mono); color: #fff;">
+                                Account: <span id="fp-display-bank" style="color: #0ecb81;">01910780156150</span>
+                            </div>
+                            <div style="font-size: 11px; color: var(--text-secondary); margin-top: 4px; font-family: var(--font-mono);">
+                                All client M-Pesa payments in KSh settle automatically into this account via Fortpesa.
+                            </div>
                         </div>
 
                         <!-- Config Form -->
                         <form id="fpConfigForm" onsubmit="handleFortpesaSave(event)">
                             <div class="form-row">
-                                <label for="fp-api-key">Fortpesa API Key (Settings &rarr; API keys)</label>
-                                <input type="password" id="fp-api-key" placeholder="pb_live_••••••••••••••••••••••••" autocomplete="off" required>
+                                <label for="fp-bank-acc">Settlement Bank Account Number</label>
+                                <input type="text" id="fp-bank-acc" value="01910780156150" placeholder="01910780156150" required>
                             </div>
-                            <div class="form-row">
-                                <label for="fp-channel-id">Payment Channel ID (Channels Menu)</label>
-                                <input type="text" id="fp-channel-id" placeholder="e.g. 42 (Paybill or Till Channel ID)" required>
+                            <div class="form-row-grid">
+                                <div>
+                                    <label for="fp-api-key">Fortpesa Live API Key</label>
+                                    <input type="password" id="fp-api-key" placeholder="pb_live_••••••••••••••••••••••••" autocomplete="off">
+                                </div>
+                                <div>
+                                    <label for="fp-channel-id">Channel ID (Channels Menu)</label>
+                                    <input type="text" id="fp-channel-id" placeholder="e.g. 42 (from fortpesa.co.ke)">
+                                </div>
                             </div>
                             <button type="submit" class="btn btn-primary" id="btn-fp-save" style="width: 100%; margin-bottom: 16px;">
-                                Save Gateway Credentials
+                                Update Settlement &amp; API Keys
                             </button>
                         </form>
 
@@ -904,7 +919,7 @@
             window.location.href = '/admin/login';
         }
 
-        // Fortpesa M-Pesa Gateway
+        // Fortpesa M-Pesa Gateway & Bank Settlement
         async function loadFortpesaStatus() {
             try {
                 const res = await fetch('/api/admin/fortpesa/status');
@@ -914,7 +929,7 @@
                 const st = data.status;
                 const badge = document.getElementById('fp-status-badge');
                 if (st.connected) {
-                    badge.innerText = 'Connected';
+                    badge.innerText = st.channel_id ? 'Active (STK + Bank)' : 'Bank Linked (Add Channel ID)';
                     badge.style.background = 'rgba(14, 203, 129, 0.15)';
                     badge.style.color = '#0ecb81';
                     if (st.channel_id) {
@@ -923,8 +938,12 @@
                     if (st.api_key_masked) {
                         document.getElementById('fp-api-key').placeholder = st.api_key_masked;
                     }
+                    if (st.bank_account) {
+                        document.getElementById('fp-bank-acc').value = st.bank_account;
+                        document.getElementById('fp-display-bank').innerText = st.bank_account;
+                    }
                 } else {
-                    badge.innerText = 'Disconnected';
+                    badge.innerText = 'Pending Setup';
                     badge.style.background = 'rgba(132, 142, 156, 0.1)';
                     badge.style.color = 'var(--text-secondary)';
                 }
@@ -935,20 +954,25 @@
             e.preventDefault();
             const apiKey = document.getElementById('fp-api-key').value.trim();
             const channelId = document.getElementById('fp-channel-id').value.trim();
+            const bankAcc = document.getElementById('fp-bank-acc').value.trim();
             const btn = document.getElementById('btn-fp-save');
 
             btn.disabled = true;
-            btn.innerText = 'Saving Gateway...';
+            btn.innerText = 'Saving Configuration...';
 
             try {
                 const res = await fetch('/api/admin/fortpesa/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ api_key: apiKey, channel_id: channelId })
+                    body: JSON.stringify({
+                        api_key: apiKey,
+                        channel_id: channelId,
+                        bank_account: bankAcc
+                    })
                 });
                 const data = await res.json();
                 if (data.success) {
-                    alert('Fortpesa M-Pesa credentials saved successfully!');
+                    alert('Settlement Bank Account & Fortpesa credentials updated successfully!');
                     loadFortpesaStatus();
                 } else {
                     alert('Error: ' + (data.error || 'Failed to save configuration.'));
@@ -957,7 +981,7 @@
                 alert('Connection error: ' + err.message);
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Save Gateway Credentials';
+                btn.innerText = 'Update Settlement & API Keys';
             }
         }
 

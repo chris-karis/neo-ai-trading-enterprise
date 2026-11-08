@@ -429,18 +429,21 @@ def get_fortpesa_status():
 
 @admin_bp.route("/api/admin/fortpesa/config", methods=["POST"])
 def save_fortpesa_config():
-    """Saves Fortpesa API credentials to disk and runtime environment."""
+    """Saves Fortpesa API credentials and Settlement Bank Account to disk."""
     data = request.get_json(silent=True) or {}
     api_key = data.get("api_key", "").strip()
     channel_id = str(data.get("channel_id", "")).strip()
+    bank_account = str(data.get("bank_account", "")).strip()
+    bank_name = str(data.get("bank_name", "")).strip()
     webhook_secret = data.get("webhook_secret", "").strip()
 
-    if not api_key:
-        return jsonify({"success": False, "error": "API Key is required."}), 400
-    if not channel_id:
-        return jsonify({"success": False, "error": "Channel ID is required."}), 400
-
-    result = fortpesa_engine.save_config(api_key, channel_id, webhook_secret)
+    result = fortpesa_engine.save_config(
+        api_key=api_key,
+        channel_id=channel_id,
+        bank_account=bank_account,
+        bank_name=bank_name,
+        webhook_secret=webhook_secret
+    )
     return jsonify(result)
 
 

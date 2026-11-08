@@ -43,7 +43,10 @@ Desktop.ini
 # Linux
 *~
 
-# Data files (large files)
+.env
+.env.local
+fortpesa_config.json
+*.key
 *.feather
 *.parquet
 *.h5
