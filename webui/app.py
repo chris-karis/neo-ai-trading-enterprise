@@ -64,6 +64,16 @@ except Exception as _licErr:
 
 try:
     try:
+        from webui.admin_routes import admin_bp
+    except ImportError:
+        from admin_routes import admin_bp
+    app.register_blueprint(admin_bp)
+    print("[Admin] Developer Admin Dashboard & Client Management routes registered successfully")
+except Exception as _admErr:
+    print(f"[Admin] Route registration warning: {_admErr}")
+
+try:
+    try:
         from webui.real_market_engine import get_live_candles, get_all_live_quotes, get_expanded_catalog
     except ImportError:
         from real_market_engine import get_live_candles, get_all_live_quotes, get_expanded_catalog
@@ -549,6 +559,8 @@ def check_license_gate():
         path.startswith('/showcase') or
         path.startswith('/docs') or
         path.startswith('/api/license') or
+        path.startswith('/admin') or
+        path.startswith('/api/admin') or
         path == '/favicon.ico'
     ):
         return None

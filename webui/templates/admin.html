@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neo AI Autonomous Trading — Developer Admin Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #060810;
+            --bg-surface: #0b0f19;
+            --bg-card: #101626;
+            --bg-card-hover: #141c30;
+            --border-subtle: #1e293b;
+            --border-strong: #334155;
+            --accent-cyan: #00f0ff;
+            --accent-orange: #ff4f00;
+            --accent-emerald: #10b981;
+            --accent-red: #ef4444;
+            --accent-purple: #a855f7;
+            --ink-main: #f8fafc;
+            --ink-muted: #94a3b8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: var(--bg-base);
+            color: var(--ink-main);
+            font-family: 'Space Grotesk', -apple-system, sans-serif;
+            min-height: 100vh;
+            padding: 24px;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(0, 240, 255, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(255, 79, 0, 0.04) 0%, transparent 50%);
+        }
+
+        .container {
+            max-width: 1440px;
+            margin: 0 auto;
+        }
+
+        /* Top Header */
+        header.admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 20px;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .brand-cluster {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .brand-badge {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(255, 79, 0, 0.2));
+            border: 1px solid var(--accent-cyan);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+        }
+        .brand-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .brand-sub {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--ink-muted);
+        }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .btn {
+            background: #1e293b;
+            color: #fff;
+            border: 1px solid var(--border-strong);
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.15s ease;
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .btn:hover {
+            background: #2a374f;
+            border-color: var(--accent-cyan);
+        }
+        .btn-cyan {
+            background: var(--accent-cyan);
+            color: #000;
+            border-color: var(--accent-cyan);
+            font-weight: 700;
+        }
+        .btn-cyan:hover {
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
+            transform: translateY(-1px);
+        }
+        .btn-red {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.5);
+        }
+        .btn-red:hover {
+            background: rgba(239, 68, 68, 0.35);
+        }
+
+        /* Metric Cards Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+        .metric-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.15s ease;
+        }
+        .metric-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-strong);
+        }
+        .metric-card::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: var(--card-accent, var(--accent-cyan));
+        }
+        .metric-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--ink-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }
+        .metric-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: -0.02em;
+        }
+        .metric-hint {
+            font-size: 0.8rem;
+            color: var(--ink-muted);
+            margin-top: 6px;
+        }
+
+        /* Nav Tabs */
+        .admin-tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: 24px;
+        }
+        .tab-btn {
+            background: transparent;
+            color: var(--ink-muted);
+            border: none;
+            padding: 12px 20px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            font-family: 'Space Grotesk', sans-serif;
+            transition: all 0.15s ease;
+        }
+        .tab-btn:hover {
+            color: #fff;
+        }
+        .tab-btn.active {
+            color: var(--accent-cyan);
+            border-bottom-color: var(--accent-cyan);
+        }
+
+        /* Tab Content */
+        .tab-pane {
+            display: none;
+        }
+        .tab-pane.active {
+            display: block;
+        }
+
+        /* Table Card */
+        .panel-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .panel-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        /* Clients Table */
+        table.neo-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            text-align: left;
+        }
+        table.neo-table th {
+            padding: 12px 14px;
+            background: #0f1422;
+            color: var(--ink-muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        table.neo-table td {
+            padding: 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            vertical-align: middle;
+        }
+        table.neo-table tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .badge-green {
+            background: rgba(16, 185, 129, 0.15);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+        .badge-red {
+            background: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+        }
+        .badge-purple {
+            background: rgba(168, 85, 247, 0.15);
+            color: #d8b4fe;
+            border: 1px solid rgba(168, 85, 247, 0.4);
+        }
+
+        /* Form Controls */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--ink-muted);
+            text-transform: uppercase;
+        }
+        input, select, textarea {
+            background: #080a14;
+            border: 1px solid var(--border-strong);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.15);
+        }
+
+        /* Modal Dialog */
+        .neo-modal {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+            backdrop-filter: blur(4px);
+        }
+        .modal-body {
+            background: var(--bg-card);
+            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            max-width: 640px;
+            width: 100%;
+            padding: 30px;
+            position: relative;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.8);
+        }
+        .modal-close {
+            position: absolute;
+            top: 16px; right: 20px;
+            background: transparent;
+            border: none;
+            color: var(--ink-muted);
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .key-display {
+            background: #060810;
+            border: 1px dashed var(--accent-cyan);
+            border-radius: 6px;
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            color: var(--accent-cyan);
+            word-break: break-all;
+            margin: 16px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Master Header -->
+        <header class="admin-header">
+            <div class="brand-cluster">
+                <div class="brand-badge">👑</div>
+                <div>
+                    <h1 class="brand-title">Neo AI Trading Terminal <span class="badge badge-purple">DEVELOPER CONSOLE</span></h1>
+                    <div class="brand-sub">Lead Quantitative Developer &amp; Systems Architect: <strong>Chris Karis</strong> | Port 7070</div>
+                </div>
+            </div>
+            <div class="header-actions">
+                <a href="/" target="_blank" class="btn">📈 Open Trading Terminal</a>
+                <a href="/showcase" target="_blank" class="btn">🌐 Showcase Website</a>
+                <button onclick="triggerEmergencyStop()" class="btn btn-red">🚨 Master Kill Switch</button>
+            </div>
+        </header>
+
+        <!-- KPI Metrics Grid -->
+        <section class="metrics-grid">
+            <div class="metric-card" style="--card-accent: var(--accent-cyan);">
+                <div class="metric-title">Active Paying Clients</div>
+                <div class="metric-value" id="kpi-active-clients">--</div>
+                <div class="metric-hint" id="kpi-total-clients">Total Issued: --</div>
+            </div>
+            <div class="metric-card" style="--card-accent: var(--accent-emerald);">
+                <div class="metric-title">Total License Revenue</div>
+                <div class="metric-value" id="kpi-revenue">$0.00</div>
+                <div class="metric-hint">Closed-source commercial subscriptions</div>
+            </div>
+            <div class="metric-card" style="--card-accent: var(--accent-red);">
+                <div class="metric-title">Revoked / Suspended</div>
+                <div class="metric-value" id="kpi-revoked-clients">0</div>
+                <div class="metric-hint">Terminated via Remote Kill Switch</div>
+            </div>
+            <div class="metric-card" style="--card-accent: var(--accent-purple);">
+                <div class="metric-title">Software &amp; Model Version</div>
+                <div class="metric-value" id="kpi-version">v2.0.0</div>
+                <div class="metric-hint" id="kpi-ota-status">OTA CDN Broadcast: Active</div>
+            </div>
+            <div class="metric-card" style="--card-accent: var(--accent-orange);">
+                <div class="metric-title">Database Engine</div>
+                <div class="metric-value" style="font-size: 1.3rem;" id="kpi-db-status">PostgreSQL 18</div>
+                <div class="metric-hint" id="kpi-db-rows">SQLite WAL Mirrored</div>
+            </div>
+        </section>
+
+        <!-- Tabbed Navigation -->
+        <nav class="admin-tabs">
+            <button class="tab-btn active" onclick="switchTab('clients', this)">👥 Client Management &amp; Licenses</button>
+            <button class="tab-btn" onclick="switchTab('issue', this)">⚡ Issue New License</button>
+            <button class="tab-btn" onclick="switchTab('ota', this)">🚀 Broadcast OTA Update</button>
+            <button class="tab-btn" onclick="switchTab('database', this)">🗄️ Database &amp; System Health</button>
+        </nav>
+
+        <!-- TAB 1: Clients List -->
+        <div id="tab-clients" class="tab-pane active">
+            <div class="panel-card">
+                <div class="panel-header">
+                    <div>
+                        <div class="panel-title">Registered Client Workstations &amp; Licenses</div>
+                        <div style="font-size: 0.8rem; color: var(--ink-muted); margin-top: 4px;">
+                            Manage subscriptions, hardware fingerprints, expiration dates, and remote kill switch status.
+                        </div>
+                    </div>
+                    <div>
+                        <button onclick="loadClients()" class="btn">🔄 Refresh Registry</button>
+                    </div>
+                </div>
+
+                <div style="overflow-x: auto;">
+                    <table class="neo-table">
+                        <thead>
+                            <tr>
+                                <th>Client / Firm</th>
+                                <th>Tier</th>
+                                <th>Hardware ID</th>
+                                <th>Valid Until</th>
+                                <th>Status</th>
+                                <th>License Key</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clients-tbody">
+                            <tr><td colspan="7" style="text-align: center; color: var(--ink-muted);">Loading registered clients...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Issue New License -->
+        <div id="tab-issue" class="tab-pane">
+            <div class="panel-card">
+                <div class="panel-header">
+                    <div class="panel-title">Generate Cryptographically Signed Client License</div>
+                </div>
+
+                <form id="issueLicenseForm" onsubmit="handleIssueLicense(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="clientName">Client / Institution Name</label>
+                            <input type="text" id="clientName" placeholder="e.g. Apex Quantitative Capital" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="licenseTier">License Tier</label>
+                            <select id="licenseTier">
+                                <option value="ENTERPRISE">Enterprise Prop Desk ($2,500 - $5,000/mo)</option>
+                                <option value="HEDGE_FUND">Institutional Hedge Fund ($10,000 - $25,000/mo)</option>
+                                <option value="DESK">Solo Desk Trader ($500 - $1,500/mo)</option>
+                                <option value="TRIAL">30-Day Evaluation Trial ($0)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="licenseDays">Validity Duration (Days)</label>
+                            <select id="licenseDays">
+                                <option value="30">30 Days (Monthly Subscription)</option>
+                                <option value="90">90 Days (Quarterly)</option>
+                                <option value="180">180 Days (Semi-Annual)</option>
+                                <option value="365">365 Days (Annual Contract)</option>
+                                <option value="3650">10 Years (Perpetual / Buyout)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="licensePrice">Fee / Amount Paid (USD)</label>
+                            <input type="number" id="licensePrice" placeholder="2500" value="2500" min="0" step="50">
+                        </div>
+                        <div class="form-group">
+                            <label for="clientHwid">Client Hardware Fingerprint ID (Optional)</label>
+                            <input type="text" id="clientHwid" placeholder="Leave blank for GLOBAL00 multi-node">
+                        </div>
+                        <div class="form-group">
+                            <label for="clientContact">Client Contact (Email or Telegram)</label>
+                            <input type="text" id="clientContact" placeholder="e.g. quant@apexfund.com / @apexquant">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-cyan" id="btn-issue-submit">Generate Cryptographic License Key</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- TAB 3: OTA Broadcast -->
+        <div id="tab-ota" class="tab-pane">
+            <div class="panel-card">
+                <div class="panel-header">
+                    <div class="panel-title">Broadcast Over-The-Air (OTA) Software &amp; Model Weights Release</div>
+                </div>
+                <p style="color: var(--ink-muted); font-size: 0.9rem; margin-bottom: 20px;">
+                    When you update foundation model weights, add indicators, or release performance patches, publishing here immediately notifies all client terminals worldwide via GitHub Pages CDN.
+                </p>
+
+                <form id="otaForm" onsubmit="handleOtaBroadcast(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="otaVersion">Release Version Tag</label>
+                            <input type="text" id="otaVersion" placeholder="e.g. 2.1.0" required>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 20px;">
+                        <label for="otaNotes">Changelog &amp; Release Notes (One item per line)</label>
+                        <textarea id="otaNotes" rows="5" placeholder="• Updated 6D BSQ Model Weights (Q4 Liquidity Regime)&#10;• 25% Faster KV-Cache Execution on Windows CPU&#10;• Added Gold &amp; Crude Oil Real-Time Level-2 Depth" required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-cyan" id="btn-ota-submit">Broadcast Release Globally</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- TAB 4: Database Health -->
+        <div id="tab-database" class="tab-pane">
+            <div class="panel-card">
+                <div class="panel-header">
+                    <div class="panel-title">Dual-Engine Database Persistence Diagnostics</div>
+                    <button onclick="handleDbBackup()" class="btn btn-cyan" id="btn-db-backup">💾 Create Instant Database Backup</button>
+                </div>
+
+                <div id="db-diagnostics-content" style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: #cbd5e1; background: #080a14; padding: 20px; border-radius: 6px; border: 1px solid var(--border-subtle); line-height: 1.6;">
+                    Loading database status...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Key Issued Display -->
+    <div id="keyModal" class="neo-modal">
+        <div class="modal-body">
+            <button class="modal-close" onclick="closeKeyModal()">&times;</button>
+            <h3 style="color: var(--accent-cyan); margin-bottom: 8px;">License Key Generated Successfully</h3>
+            <p style="font-size: 0.85rem; color: var(--ink-muted);">Send this key to your client. They enter it on the terminal activation screen.</p>
+            
+            <div class="key-display">
+                <span id="modal-key-text">NEO-ENTERPRISE-XXXXXXXX</span>
+                <button onclick="copyGeneratedKey()" class="btn" style="padding: 6px 12px; font-size: 0.75rem;">Copy</button>
+            </div>
+
+            <div style="font-size: 0.8rem; color: var(--ink-muted); line-height: 1.5;">
+                • Client: <strong id="modal-client-name" style="color: #fff;"></strong><br>
+                • Tier: <strong id="modal-tier" style="color: #fff;"></strong><br>
+                • Expiry: <strong id="modal-expiry" style="color: #fff;"></strong><br>
+                • Hardware ID: <strong id="modal-hwid" style="color: #fff;"></strong>
+            </div>
+            
+            <div style="margin-top: 20px; text-align: right;">
+                <button onclick="closeKeyModal()" class="btn btn-cyan">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tab switching
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('tab-' + tabId).classList.add('active');
+        }
+
+        // Load overview & clients
+        async function loadOverview() {
+            try {
+                const res = await fetch('/api/admin/overview');
+                const data = await res.json();
+                if (data.success) {
+                    const s = data.summary;
+                    document.getElementById('kpi-active-clients').innerText = s.active_clients;
+                    document.getElementById('kpi-total-clients').innerText = `Total Issued: ${s.total_clients}`;
+                    document.getElementById('kpi-revenue').innerText = `$${Number(s.total_revenue_usd).toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+                    document.getElementById('kpi-revoked-clients').innerText = s.revoked_clients;
+                    document.getElementById('kpi-version').innerText = `v${s.current_version}`;
+                    
+                    const db = data.database;
+                    document.getElementById('kpi-db-status').innerText = db.engine || 'Dual Engine';
+                    const tables = db.tables || {};
+                    const totalRows = Object.values(tables).reduce((a, b) => a + b, 0);
+                    document.getElementById('kpi-db-rows').innerText = `${totalRows} Relational Rows Synchronized`;
+
+                    // Render db diagnostics
+                    document.getElementById('db-diagnostics-content').innerHTML = `
+                        <strong>PRIMARY ENGINE</strong>: ${db.engine}<br>
+                        <strong>POSTGRESQL 18 HOST</strong>: ${db.postgres_host || '127.0.0.1:5432'}<br>
+                        <strong>POSTGRESQL DATABASE</strong>: ${db.postgres_database || 'kronos_trading'}<br>
+                        <strong>POSTGRESQL CONNECTED</strong>: <span style="color:${db.postgres_connected ? '#10b981' : '#ef4444'}">${db.postgres_connected ? 'YES (ACID ACTIVE)' : 'OFFLINE'}</span><br>
+                        <strong>SQLITE WAL MIRROR</strong>: ${db.sqlite_path}<br>
+                        <strong>PRIMARY ACCOUNT BALANCE</strong>: $${Number(db.account_balance || 10000).toLocaleString('en-US', {minimumFractionDigits: 2})}<br>
+                        <br>
+                        <strong>TABLE ROW COUNTS</strong>:<br>
+                        ${Object.entries(tables).map(([t, count]) => `  • ${t.padEnd(20, ' ')} : ${count} records`).join('<br>')}
+                    `;
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function loadClients() {
+            try {
+                const res = await fetch('/api/admin/clients');
+                const data = await res.json();
+                const tbody = document.getElementById('clients-tbody');
+                if (data.success && data.clients && data.clients.length > 0) {
+                    tbody.innerHTML = data.clients.map(c => {
+                        const isRevoked = c.revoked;
+                        const statusBadge = isRevoked 
+                            ? `<span class="badge badge-red">REVOKED</span>` 
+                            : `<span class="badge badge-green">ACTIVE</span>`;
+                        
+                        const actionBtn = isRevoked
+                            ? `<button class="btn" style="padding: 4px 10px; font-size: 0.75rem; border-color: #10b981; color: #10b981;" onclick="handleUnrevoke('${c.license_key}')">Restore Access</button>`
+                            : `<button class="btn btn-red" style="padding: 4px 10px; font-size: 0.75rem;" onclick="handleRevoke('${c.license_key}', '${c.name}')">Revoke (Kill)</button>`;
+
+                        return `
+                            <tr>
+                                <td>
+                                    <strong>${c.name}</strong><br>
+                                    <span style="font-size: 0.75rem; color: var(--ink-muted);">${c.contact || 'No contact provided'}</span>
+                                </td>
+                                <td><span class="badge badge-purple">${c.tier}</span></td>
+                                <td style="font-family: monospace; font-size: 0.8rem;">${c.hwid}</td>
+                                <td>${c.expiry_date}</td>
+                                <td>${statusBadge}</td>
+                                <td style="font-family: monospace; font-size: 0.75rem; color: var(--accent-cyan);">
+                                    ${c.license_key ? c.license_key.substring(0, 16) + '...' : 'N/A'}
+                                    <button class="btn" style="padding: 2px 6px; font-size: 0.65rem;" onclick="navigator.clipboard.writeText('${c.license_key}'); alert('Key copied!');">Copy</button>
+                                </td>
+                                <td>${actionBtn}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--ink-muted); padding: 30px;">No clients registered yet. Click "Issue New License" to add your first user.</td></tr>`;
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function handleIssueLicense(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-issue-submit');
+            btn.disabled = true;
+            btn.innerText = 'Signing Cryptographic Key...';
+
+            const payload = {
+                client_name: document.getElementById('clientName').value.trim(),
+                tier: document.getElementById('licenseTier').value,
+                days: parseInt(document.getElementById('licenseDays').value),
+                price: parseFloat(document.getElementById('licensePrice').value || 0),
+                hwid: document.getElementById('clientHwid').value.trim(),
+                contact: document.getElementById('clientContact').value.trim()
+            };
+
+            try {
+                const res = await fetch('/api/admin/clients/issue', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.success && data.client) {
+                    const c = data.client;
+                    document.getElementById('modal-key-text').innerText = c.license_key;
+                    document.getElementById('modal-client-name').innerText = c.name;
+                    document.getElementById('modal-tier').innerText = c.tier;
+                    document.getElementById('modal-expiry').innerText = `${c.expiry_date} (${payload.days} days)`;
+                    document.getElementById('modal-hwid').innerText = c.hwid;
+                    document.getElementById('keyModal').style.display = 'flex';
+                    
+                    document.getElementById('issueLicenseForm').reset();
+                    loadOverview();
+                    loadClients();
+                } else {
+                    alert('Error issuing license: ' + (data.error || 'Unknown error'));
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Generate Cryptographic License Key';
+            }
+        }
+
+        async function handleRevoke(key, name) {
+            const reason = prompt(`TERMINATE ACCESS: Revoke license for "${name}"?\nEnter reason:`, "Non-payment for subscription");
+            if (!reason) return;
+
+            try {
+                const res = await fetch('/api/admin/clients/revoke', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ license_key: key, reason: reason })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert(`✓ Client "${name}" has been revoked and pushed to GitHub Pages CDN! Their terminal will lock out immediately.`);
+                    loadOverview();
+                    loadClients();
+                } else {
+                    alert('Failed to revoke: ' + data.error);
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message);
+            }
+        }
+
+        async function handleUnrevoke(key) {
+            if (!confirm("Restore full access for this client?")) return;
+            try {
+                const res = await fetch('/api/admin/clients/unrevoke', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ license_key: key })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert("✓ Client access restored and pushed to global CDN!");
+                    loadOverview();
+                    loadClients();
+                } else {
+                    alert('Failed to restore: ' + data.error);
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message);
+            }
+        }
+
+        async function handleOtaBroadcast(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-ota-submit');
+            btn.disabled = true;
+            btn.innerText = 'Pushing Release to Global CDN...';
+
+            const payload = {
+                version: document.getElementById('otaVersion').value.trim(),
+                notes: document.getElementById('otaNotes').value.trim()
+            };
+
+            try {
+                const res = await fetch('/api/admin/ota/broadcast', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert(`🚀 Neo v${payload.version} broadcasted globally! All terminals will display update alerts.`);
+                    loadOverview();
+                } else {
+                    alert('Failed to broadcast update: ' + data.error);
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Broadcast Release Globally';
+            }
+        }
+
+        async function handleDbBackup() {
+            const btn = document.getElementById('btn-db-backup');
+            btn.disabled = true;
+            btn.innerText = 'Creating Snapshot...';
+            try {
+                const res = await fetch('/api/admin/backup-database', { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    alert('✓ Database snapshot completed successfully!\n\n' + data.output);
+                } else {
+                    alert('Database backup error: ' + data.error);
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '💾 Create Instant Database Backup';
+            }
+        }
+
+        async function triggerEmergencyStop() {
+            if (!confirm("🚨 MASTER EMERGENCY KILL SWITCH 🚨\n\nAre you sure? This will liquidate ALL active positions and cancel ALL algo orders.")) return;
+            try {
+                const res = await fetch('/api/emergency-stop', { method: 'POST' });
+                const data = await res.json();
+                alert(`Emergency stop executed: ${data.positions_liquidated} positions liquidated.`);
+                loadOverview();
+            } catch (err) {
+                alert('Error triggering emergency stop: ' + err.message);
+            }
+        }
+
+        function copyGeneratedKey() {
+            const key = document.getElementById('modal-key-text').innerText;
+            navigator.clipboard.writeText(key);
+            alert('License key copied to clipboard!');
+        }
+
+        function closeKeyModal() {
+            document.getElementById('keyModal').style.display = 'none';
+        }
+
+        // Initialize on load
+        loadOverview();
+        loadClients();
+    </script>
+</body>
+</html>

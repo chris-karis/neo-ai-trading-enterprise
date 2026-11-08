@@ -1,0 +1,16 @@
+{
+  "clients": [
+    {
+      "id": "CL-001",
+      "name": "Apex Quantitative Fund",
+      "tier": "ENTERPRISE",
+      "hwid": "NEO-HW-GLOBAL00",
+      "expiry_date": "2026-12-08",
+      "license_key": "NEO-ENTERPRISE-20261208-GLOBAL00-428E11790C54",
+      "issued_at": "2026-11-08T15:21:04.249382",
+      "amount_usd": 3500.0,
+      "contact": "trader@apex.com",
+      "revoked": false
+    }
+  ]
+}
