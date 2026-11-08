@@ -582,6 +582,21 @@ def activate_license():
     return jsonify(license_manager.activate(key))
 
 
+@app.route('/api/version/check')
+def check_version_and_updates():
+    """Queries latest software & foundation model weights from developer OTA CDN."""
+    if license_manager:
+        info = license_manager.check_ota_updates()
+        return jsonify(info)
+    return jsonify({
+        "current_version": "2.0.0",
+        "latest_version": "2.0.0",
+        "has_update": False,
+        "changelog": [],
+        "download_url": "https://github.com/chris-karis/neo-ai-trading-enterprise"
+    })
+
+
 @app.route('/')
 def index():
     """Home page"""

@@ -2844,6 +2844,12 @@
                 <span>🚨 KILL SWITCH</span>
             </button>
 
+            <!-- OTA Update Notification Badge (Auto-shown when Chris Karis releases an update) -->
+            <button class="tv-toolbar-btn" id="btn-ota-update" onclick="showOtaUpdateModal()" title="New Update Available from Developer" style="display: none; background: rgba(0, 240, 255, 0.15); border: 1px solid rgba(0, 240, 255, 0.5); color: #00f0ff; font-weight: 700; gap: 6px; padding: 0 10px;">
+                <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #00f0ff; box-shadow: 0 0 8px #00f0ff; animation: pulse 1.5s infinite;"></span>
+                <span id="ota-update-label">⚡ UPDATE</span>
+            </button>
+
             <!-- Emergency Risk & Panic Dropdown -->
             <div class="tv-dropdown-wrapper" id="panic-dropdown-wrapper">
                 <button class="tv-toolbar-btn btn-panic-trigger" id="btn-panic-menu" onclick="toggleTopbarDropdown('panic-dropdown', event)" title="Emergency Risk Controls & Position Management">
@@ -4549,6 +4555,42 @@ strategy.close("Long", when=sellSignal)</textarea>
                 alert("Failed to reach emergency stop service: " + err.message);
             }
         }
+
+        // OTA Software & Model Weights Updates Handler
+        async function checkOtaUpdates() {
+            try {
+                const res = await fetch('/api/version/check');
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data.has_update) {
+                    const btn = document.getElementById('btn-ota-update');
+                    const lbl = document.getElementById('ota-update-label');
+                    if (btn && lbl) {
+                        lbl.innerText = '⚡ v' + data.latest_version + ' UPDATE';
+                        btn.style.display = 'inline-flex';
+                        window._latestUpdateInfo = data;
+                        showTvToast('Software Update Available', 'Neo v' + data.latest_version + ' is ready for installation.', 'info', 5000);
+                    }
+                }
+            } catch (e) {}
+        }
+        function showOtaUpdateModal() {
+            if (!window._latestUpdateInfo) return;
+            const u = window._latestUpdateInfo;
+            const changelogText = (u.changelog || []).map(c => "  • " + c).join("\n");
+            alert(
+                "🚀 NEO AI TERMINAL — SOFTWARE UPDATE AVAILABLE 🚀\n\n" +
+                "Installed Version : v" + u.current_version + "\n" +
+                "Latest Available  : v" + u.latest_version + "\n\n" +
+                "What's New in this Release:\n" +
+                (changelogText || "  • Model weights optimization & stability updates") + "\n\n" +
+                "To apply this update on your terminal:\n" +
+                "1. Open terminal and run: git pull origin main\n" +
+                "2. Or download updated files from: " + u.download_url
+            );
+        }
+        setTimeout(checkOtaUpdates, 4000);
+        setInterval(checkOtaUpdates, 600000);
 
         function closeAllPositions() {
             if (!simulatedPositions || simulatedPositions.length === 0) {

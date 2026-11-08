@@ -1,0 +1,16 @@
+{
+  "app_name": "Neo AI Autonomous Trading Terminal",
+  "current_version": "2.0.0",
+  "latest_version": "2.0.0",
+  "release_date": "2026-11-08",
+  "min_required_version": "1.0.0",
+  "download_url": "https://github.com/chris-karis/neo-ai-trading-enterprise",
+  "changelog": [
+    "Initial Enterprise Commercial Release (Neo Foundation Model)",
+    "6D Candlestick Spherical Tokenization with BSQ & RoPE",
+    "Incremental LayerKVCache O(T) latency acceleration",
+    "Dual-Engine PostgreSQL 18 + SQLite WAL persistence",
+    "Master Emergency Kill Switch (1-click portfolio liquidation)",
+    "10 tradable global asset classes (Deriv, Binance, MT5)"
+  ]
+}
