@@ -2855,6 +2855,11 @@
                 <span>Admin</span>
             </a>
 
+            <!-- Sign Out Button -->
+            <button class="tv-toolbar-btn" onclick="handleLogoutSession()" title="Sign out of trading session" style="background: transparent; border: 1px solid #2a2e39; color: #848e9c; font-size: 0.75rem; padding: 0 8px;">
+                <span>Logout</span>
+            </button>
+
             <!-- OTA Update Notification Badge (Auto-shown when Chris Karis releases an update) -->
             <button class="tv-toolbar-btn" id="btn-ota-update" onclick="showOtaUpdateModal()" title="Software update available" style="display: none; background: rgba(14, 203, 129, 0.1); border: 1px solid rgba(14, 203, 129, 0.5); color: #0ecb81; font-weight: 600; padding: 0 10px; font-size: 0.75rem;">
                 <span id="ota-update-label">Update Available</span>
@@ -4601,6 +4606,13 @@ strategy.close("Long", when=sellSignal)</textarea>
         }
         setTimeout(checkOtaUpdates, 4000);
         setInterval(checkOtaUpdates, 600000);
+
+        async function handleLogoutSession() {
+            try {
+                await fetch('/api/auth/logout', { method: 'POST' });
+            } catch (e) {}
+            window.location.href = '/login';
+        }
 
         function closeAllPositions() {
             if (!simulatedPositions || simulatedPositions.length === 0) {

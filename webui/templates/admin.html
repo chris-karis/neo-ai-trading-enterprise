@@ -403,6 +403,7 @@
             <div class="header-actions">
                 <a href="/" class="btn btn-sm">Terminal</a>
                 <a href="/showcase" target="_blank" class="btn btn-sm">Showcase</a>
+                <button onclick="handleLogout()" class="btn btn-sm">Sign Out</button>
                 <button onclick="triggerEmergencyStop()" class="btn btn-sm btn-danger">Emergency Stop</button>
             </div>
         </header>
@@ -835,6 +836,14 @@
             } catch (err) {
                 alert('Error: ' + err.message);
             }
+        }
+
+        // Sign Out
+        async function handleLogout() {
+            try {
+                await fetch('/api/auth/logout', { method: 'POST' });
+            } catch (e) {}
+            window.location.href = '/login';
         }
 
         // Initial fetch

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neo AI Trading Terminal — Operator Authentication</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0b0e;
+            --bg-surface: #111318;
+            --border-subtle: #1e222d;
+            --border-strong: #2a2e39;
+            --text-primary: #f0f3f6;
+            --text-secondary: #848e9c;
+            --text-muted: #5d6575;
+            --accent-primary: #2962ff;
+            --accent-primary-hover: #1e53e5;
+            --signal-down: #f6465d;
+            --signal-up: #0ecb81;
+            --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: var(--font-ui);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            font-size: 13px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 440px;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 4px;
+            padding: 32px 36px;
+        }
+
+        .login-header {
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+        }
+
+        .header-logo {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .header-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: -0.01em;
+        }
+
+        .header-sub {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .form-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 18px;
+        }
+
+        label {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-secondary);
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-strong);
+            color: #fff;
+            padding: 10px 12px;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.12s;
+            width: 100%;
+        }
+
+        input:focus {
+            border-color: var(--accent-primary);
+        }
+
+        .btn-submit {
+            width: 100%;
+            background-color: var(--accent-primary);
+            color: #fff;
+            border: 1px solid var(--accent-primary);
+            padding: 10px;
+            border-radius: 4px;
+            font-family: var(--font-ui);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            transition: background-color 0.12s;
+            margin-top: 6px;
+        }
+
+        .btn-submit:hover {
+            background-color: var(--accent-primary-hover);
+        }
+
+        .btn-submit:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .alert-box {
+            padding: 10px 12px;
+            border-radius: 4px;
+            font-size: 11px;
+            margin-bottom: 16px;
+            display: none;
+            line-height: 1.4;
+        }
+
+        .alert-error {
+            background-color: rgba(246, 70, 93, 0.1);
+            border: 1px solid rgba(246, 70, 93, 0.4);
+            color: var(--signal-down);
+        }
+
+        .default-credentials-hint {
+            margin-top: 24px;
+            padding: 12px;
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-subtle);
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .default-credentials-hint strong {
+            color: var(--text-secondary);
+        }
+
+        .login-footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            font-size: 11px;
+            font-family: var(--font-mono);
+        }
+
+        .login-footer a {
+            color: var(--text-secondary);
+            text-decoration: none;
+        }
+
+        .login-footer a:hover {
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <header class="login-header">
+            <div class="header-logo">Neo AI Trading Terminal</div>
+            <div class="header-title">Operator Authentication</div>
+            <div class="header-sub">Restricted Workstation Session</div>
+        </header>
+
+        <div id="alertBox" class="alert-box"></div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)">
+            <div class="form-row">
+                <label for="username">Operator Identifier</label>
+                <input type="text" id="username" name="username" placeholder="chris" required autocomplete="username" autofocus>
+            </div>
+
+            <div class="form-row">
+                <label for="password">Session Access Key</label>
+                <input type="password" id="password" name="password" placeholder="••••••••••••" required autocomplete="current-password">
+            </div>
+
+            <button type="submit" class="btn-submit" id="submitBtn">Sign In</button>
+        </form>
+
+        <div class="default-credentials-hint">
+            <strong>DEVELOPER WORKSTATION ACCESS:</strong><br>
+            Default credentials: <span style="color: var(--text-primary);">chris</span> / <span style="color: var(--text-primary);">neo2026</span><br>
+            Custom credentials can be specified in <span style="color: var(--text-primary);">.env</span> via <span style="color: var(--text-primary);">NEO_ADMIN_USER</span> and <span style="color: var(--text-primary);">NEO_ADMIN_PASS</span>.
+        </div>
+
+        <footer class="login-footer">
+            <a href="/showcase" target="_blank">Platform Showcase &rarr;</a>
+            <a href="/docs/Neo_AI_Trading_Terminal_Complete_Manual.pdf" target="_blank">Manual (PDF)</a>
+        </footer>
+    </div>
+
+    <script>
+        async function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('username').value.trim();
+            const p = document.getElementById('password').value;
+            const btn = document.getElementById('submitBtn');
+            const alertBox = document.getElementById('alertBox');
+
+            btn.disabled = true;
+            btn.innerText = 'Authenticating...';
+            alertBox.style.display = 'none';
+
+            // Get next parameter if present
+            const params = new URLSearchParams(window.location.search);
+            const nextUrl = params.get('next') || '/';
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: u, password: p })
+                });
+                const data = await res.json();
+
+                if (res.ok && data.success) {
+                    btn.innerText = 'Authenticated';
+                    window.location.href = nextUrl;
+                } else {
+                    alertBox.className = 'alert-box alert-error';
+                    alertBox.innerText = data.error || 'Authentication rejected. Invalid credentials.';
+                    alertBox.style.display = 'block';
+                    btn.disabled = false;
+                    btn.innerText = 'Sign In';
+                }
+            } catch (err) {
+                alertBox.className = 'alert-box alert-error';
+                alertBox.innerText = 'Connection error with authentication server: ' + err.message;
+                alertBox.style.display = 'block';
+                btn.disabled = false;
+                btn.innerText = 'Sign In';
+            }
+        }
+    </script>
+</body>
+</html>
