@@ -77,7 +77,7 @@ def _sync_showcase_to_github() -> Dict[str, Any]:
 
 
 NEO_ADMIN_USER = os.environ.get("NEO_ADMIN_USER", "chris")
-NEO_ADMIN_PASS = os.environ.get("NEO_ADMIN_PASS", "neo2026")
+NEO_ADMIN_PASS = os.environ.get("NEO_ADMIN_CONSOLE_PASS", os.environ.get("NEO_ADMIN_PASS", "Kenyan@7178"))
 
 
 @admin_bp.before_request
