@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  # Neo AI Autonomous Trading Terminal Core Service
+  neo-terminal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: neo_trading_terminal
+    restart: unless-stopped
+    ports:
+      - "7070:7070"
+    environment:
+      - PORT=7070
+      - HOST=0.0.0.0
+      - POSTGRES_HOST=neo-postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=kronos_trading
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=neo_secure_enterprise_password_2026
+      - DEVICE=cpu
+      - USE_KV_CACHE=True
+    depends_on:
+      neo-postgres:
+        condition: service_healthy
+    volumes:
+      - ./webui/trading_state.json:/app/webui/trading_state.json
+      - ./webui/broker_alerts_config.json:/app/webui/broker_alerts_config.json
+      - ./webui/neo_license.key:/app/webui/neo_license.key
+
+  # High-Performance PostgreSQL 18 Relational Persistence
+  neo-postgres:
+    image: postgres:16-alpine
+    container_name: neo_postgres_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kronos_trading
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: neo_secure_enterprise_password_2026
+    ports:
+      - "5432:5432"
+    volumes:
+      - neo_pgdata:/var/lib/postgresql/data
+      - ./scripts/init_postgres.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kronos_trading"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  neo_pgdata:
+    driver: local

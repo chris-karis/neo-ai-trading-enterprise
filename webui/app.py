@@ -54,6 +54,16 @@ except Exception as _e:
 
 try:
     try:
+        from webui.license_gate import license_manager
+    except ImportError:
+        from license_gate import license_manager
+    print(f"[LicenseGate] Hardware-bound license engine initialized. Workstation HWID: {license_manager.hardware_id} | Unlocked: {license_manager.is_unlocked()}")
+except Exception as _licErr:
+    license_manager = None
+    print(f"[LicenseGate] Warning: license_manager import failed: {_licErr}")
+
+try:
+    try:
         from webui.real_market_engine import get_live_candles, get_all_live_quotes, get_expanded_catalog
     except ImportError:
         from real_market_engine import get_live_candles, get_all_live_quotes, get_expanded_catalog
@@ -526,6 +536,51 @@ def serve_docs_file(filename):
     from flask import send_from_directory
     docs_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs')
     return send_from_directory(docs_dir, filename)
+
+
+@app.before_request
+def check_license_gate():
+    """Enforces hardware-bound developer lock on unlicensed workstations."""
+    if not license_manager:
+        return None
+    path = request.path
+    if (
+        path.startswith('/static') or
+        path.startswith('/showcase') or
+        path.startswith('/docs') or
+        path.startswith('/api/license') or
+        path == '/favicon.ico'
+    ):
+        return None
+
+    if not license_manager.is_unlocked():
+        if path == '/':
+            status = license_manager.get_status()
+            return render_template('activation.html', hardware_id=status.get('hardware_id'))
+        return jsonify({
+            "error": "LICENSE_REQUIRED",
+            "message": "Neo AI Trading Terminal is locked. Contact Chris Karis with your Workstation Hardware Fingerprint.",
+            "hardware_id": license_manager.get_status().get('hardware_id'),
+            "contact": "Chris Karis (Lead Developer)"
+        }), 403
+    return None
+
+
+@app.route('/api/license/status')
+def get_license_status():
+    if license_manager:
+        return jsonify(license_manager.get_status())
+    return jsonify({"unlocked": True, "tier": "DEVELOPER", "hardware_id": "GLOBAL"})
+
+
+@app.route('/api/license/activate', methods=['POST'])
+def activate_license():
+    if not license_manager:
+        return jsonify({"status": "success", "message": "License manager not enforced."})
+    data = request.get_json(silent=True) or {}
+    key = data.get("license_key", "").strip()
+    return jsonify(license_manager.activate(key))
+
 
 @app.route('/')
 def index():

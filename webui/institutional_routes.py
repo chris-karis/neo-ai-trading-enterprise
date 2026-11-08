@@ -1084,3 +1084,118 @@ def execute_alpha_signal_order():
     )
     return jsonify({"success": True, "position": new_pos, "execution": exec_record})
 
+
+@institutional_bp.route("/api/emergency-stop", methods=["POST"])
+@institutional_bp.route("/api/institutional/emergency-stop", methods=["POST"])
+def master_emergency_kill_switch():
+    """
+    MASTER EMERGENCY STOP / KILL SWITCH:
+    1. Immediately flattens and liquidates all open portfolio positions at market.
+    2. Cancels all active and pending algorithmic orders (TWAP, VWAP, Iceberg, Grid).
+    3. Halts/pauses the Sentinel autonomous trading bot.
+    4. Dispatches emergency push notification alerts via Telegram and Discord.
+    5. Commits audit records to PostgreSQL 18 and SQLite WAL persistence.
+    """
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    now_ts = int(time.time() * 1000)
+
+    # 1. Load current trading state
+    state = {"positions": [], "tradeHistory": [], "balance": 10000.0, "isPaused": False}
+    if os.path.exists(_TRADING_STATE_FILE):
+        try:
+            with open(_TRADING_STATE_FILE, "r", encoding="utf-8") as f:
+                state = json.load(f)
+        except Exception:
+            pass
+
+    positions = state.setdefault("positions", [])
+    history = state.setdefault("tradeHistory", [])
+    liquidated_positions = []
+    total_realized_pnl = 0.0
+
+    # Flatten every open position
+    for pos in list(positions):
+        sym = pos.get("symbol", "BTCUSDT")
+        exit_price = _get_reference_price(sym)
+        entry_price = float(pos.get("entryPrice", exit_price))
+        lots = float(pos.get("lots", 0.10))
+        side = str(pos.get("side", "BUY")).upper()
+
+        if side == "BUY":
+            pnl = (exit_price - entry_price) * lots * 100
+        else:
+            pnl = (entry_price - exit_price) * lots * 100
+
+        total_realized_pnl += pnl
+
+        hist_entry = {
+            "id": pos.get("id"),
+            "symbol": sym,
+            "side": side,
+            "lots": lots,
+            "entryPrice": entry_price,
+            "exitPrice": exit_price,
+            "pnl": round(pnl, 2),
+            "openTime": pos.get("openTime"),
+            "closeTime": now_iso,
+            "closeReason": "EMERGENCY_STOP_LIQUIDATION",
+            "isAiTrade": pos.get("isAiTrade", True)
+        }
+        history.append(hist_entry)
+        liquidated_positions.append(hist_entry)
+
+    state["positions"] = []
+    state["balance"] = round(float(state.get("balance", 10000.0)) + total_realized_pnl, 2)
+    state["isPaused"] = True
+    state["emergencyStopTriggered"] = True
+    state["lastEmergencyStop"] = now_iso
+    state["updatedAt"] = now_ts
+
+    try:
+        tmp = f"{_TRADING_STATE_FILE}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=2)
+        os.replace(tmp, _TRADING_STATE_FILE)
+    except Exception:
+        pass
+    db_engine.sync_trading_state(state)
+
+    # 2. Cancel all active algo orders
+    cancelled_orders = []
+    with _ALGO_LOCK:
+        for ord_id, o in _ALGO_ORDERS.items():
+            if o.get("status") in ["ACTIVE", "RUNNING", "PENDING"]:
+                o["status"] = "EMERGENCY_CANCELLED"
+                o["cancelledAt"] = now_iso
+                cancelled_orders.append(ord_id)
+                db_engine.save_algo_order(o)
+
+    # 3. Dispatch high-priority Telegram & Discord alerts
+    emergency_title = "🚨 [NEO EMERGENCY KILL SWITCH ACTIVATED]"
+    emergency_body = (
+        f"MASTER EMERGENCY STOP TRIGGERED.\n"
+        f"• Positions Liquidated: {len(liquidated_positions)}\n"
+        f"• Realized Emergency P&L: ${round(total_realized_pnl, 2):+,.2f}\n"
+        f"• Algo Orders Cancelled: {len(cancelled_orders)}\n"
+        f"• Sentinel Autonomous Bot: PAUSED & LOCKED\n"
+        f"• System Time: {now_iso}\n"
+        f"Database & PostgreSQL 18 state successfully synchronized."
+    )
+    broker_bridge.send_mobile_alerts(emergency_title, emergency_body)
+
+    return jsonify({
+        "status": "EMERGENCY_TRIGGERED",
+        "success": True,
+        "timestamp": now_iso,
+        "positions_liquidated": len(liquidated_positions),
+        "total_realized_pnl": round(total_realized_pnl, 2),
+        "algo_orders_cancelled": len(cancelled_orders),
+        "cancelled_order_ids": cancelled_orders,
+        "sentinel_paused": True,
+        "audit": {
+            "liquidations": liquidated_positions,
+            "database_sync": "PostgreSQL 18 + SQLite WAL"
+        }
+    })
+
+

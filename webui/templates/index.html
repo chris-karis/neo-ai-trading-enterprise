@@ -2838,6 +2838,12 @@
                 <span id="topbar-autopilot-status">Autopilot: OFF</span>
             </button>
 
+            <!-- Master Emergency Kill Switch Topbar Button -->
+            <button class="tv-toolbar-btn" id="btn-master-kill-switch" onclick="triggerMasterEmergencyStop()" title="MASTER KILL SWITCH: Immediate liquidation and shutdown" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.6); color: #fca5a5; font-weight: 700; gap: 6px; padding: 0 10px;">
+                <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: pulse 1s infinite;"></span>
+                <span>🚨 KILL SWITCH</span>
+            </button>
+
             <!-- Emergency Risk & Panic Dropdown -->
             <div class="tv-dropdown-wrapper" id="panic-dropdown-wrapper">
                 <button class="tv-toolbar-btn btn-panic-trigger" id="btn-panic-menu" onclick="toggleTopbarDropdown('panic-dropdown', event)" title="Emergency Risk Controls & Position Management">
@@ -4488,7 +4494,62 @@ strategy.close("Long", when=sellSignal)</textarea>
             modal.classList.remove('active');
         }
 
-        // 3. Panic Action Bar Handlers
+        // 3. Panic Action Bar Handlers & Master Kill Switch
+        async function triggerMasterEmergencyStop() {
+            const confirmed = confirm(
+                "⚠️ CONFIRM MASTER EMERGENCY KILL SWITCH ⚠️\n\n" +
+                "Are you sure you want to trigger the EMERGENCY STOP?\n\n" +
+                "• All open portfolio positions will be IMMEDIATELY LIQUIDATED at market.\n" +
+                "• All active TWAP, VWAP, Iceberg & Grid algorithmic orders will be CANCELLED.\n" +
+                "• Neo Sentinel Autopilot will be PAUSED.\n" +
+                "• High-priority emergency alerts will be broadcast to Telegram & Discord.\n" +
+                "• Full audit trail will be committed to PostgreSQL 18.\n\n" +
+                "Proceed with emergency liquidation?"
+            );
+            if (!confirmed) return;
+
+            try {
+                showTvToast('Emergency Stop', 'Liquidating all positions and cancelling orders...', 'error', 4000);
+                const res = await fetch('/api/emergency-stop', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ trigger: 'webui_topbar_button', timestamp: new Date().toISOString() })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    // Update local frontend state
+                    simulatedPositions = [];
+                    if (window.tradingState) {
+                        window.tradingState.positions = [];
+                        window.tradingState.isPaused = true;
+                    }
+                    if (typeof autopilotState !== 'undefined' && autopilotState) {
+                        autopilotState.isRunning = false;
+                        updateAutopilotUI();
+                    }
+                    renderPositions();
+                    renderTradeHistory();
+                    updateTradingDock();
+                    renderChartSlTpHotlines();
+
+                    alert(
+                        "🚨 MASTER EMERGENCY STOP EXECUTED 🚨\n\n" +
+                        "• Positions Liquidated: " + data.positions_liquidated + "\n" +
+                        "• Realized Emergency P&L: $" + (data.total_realized_pnl >= 0 ? "+" : "") + Number(data.total_realized_pnl).toFixed(2) + "\n" +
+                        "• Algo Orders Cancelled: " + data.algo_orders_cancelled + "\n" +
+                        "• Sentinel Bot: PAUSED\n" +
+                        "• Alerts: Broadcast to Telegram / Discord\n" +
+                        "• Persistence: Synchronized with PostgreSQL 18"
+                    );
+                } else {
+                    alert("Emergency Stop encountered an issue: " + (data.error || 'Unknown error'));
+                }
+            } catch (err) {
+                alert("Failed to reach emergency stop service: " + err.message);
+            }
+        }
+
         function closeAllPositions() {
             if (!simulatedPositions || simulatedPositions.length === 0) {
                 showTvToast('Panic Liquidation', 'No active positions to liquidate.', 'info', 2500);

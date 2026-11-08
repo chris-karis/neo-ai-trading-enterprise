@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neo AI Autonomous Trading Terminal — Workstation Security Gate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #060810;
+            --bg-card: #0c101d;
+            --border: #1e2640;
+            --accent-cyan: #00f0ff;
+            --accent-orange: #ff4f00;
+            --accent-red: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: 'Space Grotesk', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background-image: 
+                radial-gradient(circle at 50% 20%, rgba(0, 240, 255, 0.08) 0%, transparent 60%),
+                radial-gradient(circle at 80% 80%, rgba(255, 79, 0, 0.05) 0%, transparent 50%);
+        }
+        .lock-container {
+            width: 100%;
+            max-width: 620px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(0, 240, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        .lock-container::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-orange), var(--accent-cyan));
+        }
+        .lock-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .lock-badge {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-red);
+            font-size: 24px;
+        }
+        .lock-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .lock-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .hwid-card {
+            background: #080a14;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+        .hwid-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .hwid-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            letter-spacing: 0.08em;
+            word-break: break-all;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        input[type="text"] {
+            width: 100%;
+            background: #080a14;
+            border: 1px solid #2a3556;
+            color: #fff;
+            padding: 14px 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            border-radius: 6px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        input[type="text"]:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+        }
+        .btn-activate {
+            width: 100%;
+            background: linear-gradient(135deg, #00d2ff 0%, #00f0ff 100%);
+            color: #000;
+            border: none;
+            padding: 14px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            font-family: 'Space Grotesk', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .btn-activate:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 25px rgba(0, 240, 255, 0.4);
+        }
+        .notice-box {
+            margin-top: 24px;
+            padding: 14px;
+            border-radius: 6px;
+            background: rgba(255, 79, 0, 0.08);
+            border: 1px solid rgba(255, 79, 0, 0.25);
+            font-size: 0.8rem;
+            line-height: 1.5;
+            color: #fdba74;
+        }
+        .footer-links {
+            margin-top: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .footer-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+        }
+        .footer-links a:hover {
+            color: var(--accent-cyan);
+        }
+        #alertMsg {
+            margin-bottom: 16px;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            display: none;
+        }
+        .alert-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+        }
+        .alert-success {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #6ee7b7;
+        }
+    </style>
+</head>
+<body>
+    <div class="lock-container">
+        <div class="lock-header">
+            <div class="lock-badge">🔒</div>
+            <div>
+                <div class="lock-title">Neo AI Trading Terminal</div>
+                <div class="lock-subtitle">Developer Workstation Lock &amp; License Gate</div>
+            </div>
+        </div>
+
+        <div id="alertMsg"></div>
+
+        <div class="hwid-card">
+            <div class="hwid-label">
+                <span>THIS WORKSTATION HARDWARE FINGERPRINT</span>
+                <span style="color: var(--accent-cyan); cursor: pointer;" onclick="navigator.clipboard.writeText('{{ hardware_id }}'); alert('Hardware ID copied to clipboard!');">COPY HWID</span>
+            </div>
+            <div class="hwid-val">{{ hardware_id }}</div>
+        </div>
+
+        <form id="activateForm" onsubmit="handleActivation(event)">
+            <div class="form-group">
+                <label for="licenseKey">CRYPTOGRAPHIC LICENSE KEY</label>
+                <input type="text" id="licenseKey" name="licenseKey" placeholder="NEO-ENTERPRISE-YYYYMMDD-XXXXXXXX-XXXXXXXXXXXX" required autocomplete="off">
+            </div>
+            <button type="submit" class="btn-activate" id="submitBtn">Activate Terminal</button>
+        </form>
+
+        <div class="notice-box">
+            <strong>PROPRIETARY CLOSED-SOURCE NOTICE:</strong><br>
+            This autonomous trading terminal is locked by the lead developer (Chris Karis). Each deployment is cryptographically bound to authorized institutional hardware. Unauthorized execution, reverse engineering, or redistribution is strictly prohibited.
+        </div>
+
+        <div class="footer-links">
+            <a href="/showcase" target="_blank">View Platform Showcase &rarr;</a>
+            <a href="/docs/Neo_AI_Trading_Terminal_Complete_Manual.pdf" target="_blank">Download 60-Page Manual (PDF)</a>
+        </div>
+    </div>
+
+    <script>
+        async function handleActivation(e) {
+            e.preventDefault();
+            const key = document.getElementById('licenseKey').value.trim();
+            const btn = document.getElementById('submitBtn');
+            const alertBox = document.getElementById('alertMsg');
+
+            btn.disabled = true;
+            btn.innerText = 'Validating Signature...';
+            alertBox.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/license/activate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ license_key: key })
+                });
+                const data = await res.json();
+
+                if (res.ok && data.status === 'success') {
+                    alertBox.className = 'alert-success';
+                    alertBox.innerText = data.message + ' Redirecting to live terminal...';
+                    alertBox.style.display = 'block';
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 1200);
+                } else {
+                    alertBox.className = 'alert-error';
+                    alertBox.innerText = data.message || 'Invalid license key or cryptographic signature.';
+                    alertBox.style.display = 'block';
+                    btn.disabled = false;
+                    btn.innerText = 'Activate Terminal';
+                }
+            } catch (err) {
+                alertBox.className = 'alert-error';
+                alertBox.innerText = 'Error connecting to license validation service: ' + err.message;
+                alertBox.style.display = 'block';
+                btn.disabled = false;
+                btn.innerText = 'Activate Terminal';
+            }
+        }
+    </script>
+</body>
+</html>
